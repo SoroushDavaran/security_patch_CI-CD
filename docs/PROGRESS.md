@@ -39,8 +39,22 @@ The tool itself avoids this by passing build commands as **argv lists** (no shel
   approved by the instructor at the design stage. `ORACLE.md`/`VERSIONS.md` are that design.
   Continuing with implementation as instructed (the user said to proceed without waiting).
 
-## Milestone 3 — Implement modules (step 3)  — pending
-config, build, run, classify, correlate, verdict, minimize, repro, hardening, report, cli.
+## Milestone 3 — Implement modules (step 3)  — IN PROGRESS
+- **verified** config.py, run.py, classify.py — unit tests pass; validated against real recsum runs.
+- **verified** build.py — worktrees + --patch, both profiles, sha/compiler metadata (smoke-tested on recsum).
+- **verified** verdict.py — statuses + 16 exit-code combos (unit tests).
+- **verified** correlate.py — diff parse + linkage incl. caller-fix case (unit tests).
+- **verified** hardening.py — NX/PIE/RELRO/canary; cross-checked vs readelf on varied-flag binaries.
+- **pending** minimize.py (ddmin, "same signature" predicate), repro.py (bundles + regression corpus),
+  report.py (JSON + Markdown), cli.py (`validate`/`replay`, exception->exit 30).
+- 27 unit tests passing (`PYTHONPATH=src python -m pytest tests/unit`). Run in WSL venv ~/.venvs/pvt.
+
+NOTE: remaining to wire the above into cli.py so an end-to-end `pvt validate` runs; then step 4
+(integration/e2e tests), step 5 (unseen patches), step 6 (fresh-clone validate), step 7 (final audit),
+plus Dockerfile, CI workflow, README/DESIGN/DEFENSE docs.
+
+## Milestone 3 — Implement modules (step 3)  — (continued) pending
+minimize, repro, report, cli.
 
 ## Milestone 4 — Tests (step 4) — pending
 unit · integration (C fixtures) · e2e (targets × versions, exit codes).
