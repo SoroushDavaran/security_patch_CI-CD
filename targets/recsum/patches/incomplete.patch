@@ -1,0 +1,15 @@
+diff --git a/recsum.c b/recsum.c
+index 7644084..275293e 100755
+--- a/recsum.c
++++ b/recsum.c
+@@ -23,8 +23,8 @@
+ static void emit(const char *name_field, const char *city_field, long score, long *total) {
+     char name[FIELD_CAP];
+     char city[FIELD_CAP];
+-    strcpy(name, name_field);   /* BUG: no bound check -> overflow if name_field >= 32 */
+-    strcpy(city, city_field);   /* BUG: no bound check -> overflow if city_field >= 32 */
++    snprintf(name, sizeof name, "%s", name_field);
++    strcpy(city, city_field);   /* still unbounded */
+     printf("%s from %s: %ld\n", name, city, score);
+     *total += score;
+ }

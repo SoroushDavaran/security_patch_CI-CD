@@ -1,0 +1,48 @@
+# Target configuration for the pvt tool (recsum). See targets/jq/target.yaml for placeholder rules.
+# recsum takes its input as a FILE argument, exercising the "file" delivery mode (jq uses "stdin").
+name: recsum
+source_dir: src-base
+
+build:
+  release:
+    - [make]                                   # default CFLAGS: -O2 -g -fstack-protector-strong (canary on)
+  sanitized:
+    - [make, "CC={CC}", "CFLAGS={CFLAGS}", "LDFLAGS={LDFLAGS}"]
+binary: recsum
+
+run:
+  timeout_sec: 10
+  sanitized_timeout_factor: 4
+  cpu_sec: 20
+  fsize_mb: 64
+  rss_mb: 2048
+
+# delivery: file -> the token "{INPUT}" in args is replaced by a temp file holding the input bytes.
+tests:
+  functional:
+    - {id: fn_two, delivery: file, input_inline: "alice,paris,10\nbob,rome,20\n", args: ["{INPUT}"],
+       expect_stdout: "alice from paris: 10\nbob from rome: 20\ntotal: 30\n", expect_exit: 0,
+       oracle_source: "recsum README: prints '<name> from <city>: <score>' per record then 'total:'"}
+    - {id: fn_one, delivery: file, input_inline: "carol,london,7\n", args: ["{INPUT}"],
+       expect_stdout: "carol from london: 7\ntotal: 7\n", expect_exit: 0,
+       oracle_source: "recsum README: single record"}
+  boundary:
+    # A valid 9-character name. The base accepts names up to 31 chars; this is well within spec.
+    # The regression patch rejects any name longer than 8, which is the functional regression.
+    - {id: bd_name9, delivery: file, input_file: tests/inputs/name9.txt, args: ["{INPUT}"],
+       expect_stdout: "alexander from paris: 5\ntotal: 5\n", expect_exit: 0,
+       oracle_source: "recsum README: names up to 31 bytes are valid; measured on base"}
+  invalid:
+    - {id: inv_nocomma, delivery: file, input_inline: "noseparators\n", args: ["{INPUT}"],
+       expect_exit: 1, oracle_source: "recsum README: a line without two commas is malformed (exit 1)"}
+    - {id: inv_onecomma, delivery: file, input_inline: "one,comma\n", args: ["{INPUT}"],
+       expect_exit: 1, oracle_source: "recsum README: a line with one comma is malformed (exit 1)"}
+  security:
+    - {id: sec_name100, delivery: file, input_file: tests/security/sec_name100.txt, args: ["{INPUT}"]}
+    - {id: sec_city100, delivery: file, input_file: tests/security/sec_city100.txt, args: ["{INPUT}"]}
+
+versions:
+  base:        {patch: null}
+  correct:     {patch: patches/correct.patch}
+  incomplete:  {patch: patches/incomplete.patch}
+  regression:  {patch: patches/regression.patch}

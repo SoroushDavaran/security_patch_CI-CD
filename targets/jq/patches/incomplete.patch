@@ -1,0 +1,13 @@
+diff --git a/jv_parse.c b/jv_parse.c
+index 3102ed4..2f69b60 100755
+--- a/jv_parse.c
++++ b/jv_parse.c
+@@ -485,6 +485,8 @@ static pfunc check_literal(struct jv_parser* p) {
+     TRY(value(p, v));
+   } else {
+     // FIXME: better parser
++    if (p->tokenpos == p->tokenlen && p->tokenlen <= 256)
++      p->tokenbuf = jv_mem_realloc(p->tokenbuf, p->tokenlen + 1);
+     p->tokenbuf[p->tokenpos] = 0; // FIXME: invalid
+     char* end = 0;
+     double d = jvp_strtod(&p->dtoa, p->tokenbuf, &end);

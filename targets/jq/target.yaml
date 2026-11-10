@@ -1,0 +1,76 @@
+# Target configuration for the pvt tool.
+# Paths are relative to this file's directory and must stay inside the repo (checked by config.py).
+# Build commands are argv lists (no shell, no eval). The tool substitutes build placeholders:
+#   {CC} {CFLAGS} {LDFLAGS}  -> for the SANITIZED profile only (tool-defined, see src/pvt/build.py).
+# A token equal to "{CFLAGS}" is spliced into multiple argv tokens; a token that merely contains
+# "{CFLAGS}" (e.g. "CFLAGS={CFLAGS}") gets the space-joined string substituted in place.
+name: jq
+
+# Where the target source lives, relative to this file. The work-tree builder copies this into a
+# git repo (one commit per version) under work/<name>/.
+source_dir: src-base
+
+# Build profiles. Release uses the project's own flags (hardening is checked on this build).
+# Sanitized injects the tool's ASan/UBSan flags. Same commands run for base and every patch.
+build:
+  release:
+    - [./configure, --disable-maintainer-mode, --disable-docs, --disable-valgrind]
+    - [make, -j4, jq]
+  sanitized:
+    - [./configure, --disable-maintainer-mode, --disable-docs, --disable-valgrind,
+       "CC={CC}", "CFLAGS={CFLAGS}", "LDFLAGS={LDFLAGS}"]
+    - [make, -j4, jq]
+
+# Built binary, relative to the build (source) directory.
+binary: jq
+
+# Execution limits (same for base and patched). Sanitized runs get timeout * sanitized_timeout_factor.
+run:
+  timeout_sec: 15
+  sanitized_timeout_factor: 4
+  cpu_sec: 30
+  fsize_mb: 64
+  rss_mb: 2048          # enforced via ASAN_OPTIONS=hard_rss_limit_mb on sanitized runs
+
+# How a test input is delivered to the binary:
+#   stdin -> bytes piped to stdin           (args used as-is)
+#   file  -> bytes written to a temp file; the token "{INPUT}" in args is replaced by its path
+#   argv  -> the input string becomes the argv token at "{INPUT}"
+# expect_stdout (exact) or expect_stdout_regex; expect_exit is the release-build functional exit.
+# oracle_source: where the expected behavior comes from (R4) — never the patched version's output.
+tests:
+  functional:
+    - {id: fn_identity, delivery: stdin, input_inline: '{"a":1,"b":[2,3]}', args: ["-c","."],
+       expect_stdout: '{"a":1,"b":[2,3]}', expect_exit: 0, oracle_source: "jq manual: identity ."}
+    - {id: fn_index, delivery: stdin, input_inline: '{"a":1}', args: ["-c",".a"],
+       expect_stdout: '1', expect_exit: 0, oracle_source: "jq manual: object identifier-index .foo"}
+    - {id: fn_map, delivery: stdin, input_inline: '[1,2,3]', args: ["-c","map(.+1)"],
+       expect_stdout: '[2,3,4]', expect_exit: 0, oracle_source: "jq manual: map(f)"}
+    - {id: fn_add, delivery: stdin, input_inline: '[1,2,3,4]', args: ["-c","add"],
+       expect_stdout: '10', expect_exit: 0, oracle_source: "jq manual: add"}
+    - {id: fn_keys, delivery: stdin, input_inline: '{"b":2,"a":1}', args: ["-c","keys"],
+       expect_stdout: '["a","b"]', expect_exit: 0, oracle_source: "jq manual: keys (sorted)"}
+  boundary:
+    # A valid, very long numeric literal. jq accepts arbitrary-length JSON numbers and prints the
+    # nearest IEEE-754 double. This is the input the regression patch breaks. Measured on base.
+    - {id: bd_num300, delivery: stdin, input_file: tests/inputs/num300.bin, args: ["-c","."],
+       expect_stdout: '1.1111111111111112e+299', expect_exit: 0,
+       oracle_source: "JSON number -> IEEE-754 double (ECMA-404 / jvp_strtod); value measured on base"}
+  invalid:
+    - {id: inv_unfinished, delivery: stdin, input_inline: '[1,2', args: ["-c","."],
+       expect_exit: 4, oracle_source: "jq: parse error on unfinished JSON term (exit 4)"}
+    - {id: inv_badliteral, delivery: stdin, input_inline: '{not json', args: ["-c","."],
+       expect_exit: 4, oracle_source: "jq: parse error Invalid literal (exit 4)"}
+  # Security triggers only — NO expected verdict; the tool decides by running them on both versions.
+  security:
+    - {id: sec_orig_256, delivery: stdin, input_file: tests/security/sec_num256.bin, args: ["-c","."]}
+    - {id: sec_alt_768,  delivery: stdin, input_file: tests/security/sec_num768.bin, args: ["-c","."]}
+
+# Patch files that create the other three versions from the base (for the e2e/demo repo builder and
+# the README). The TOOL never reads these names to decide anything (R2); they are for humans and the
+# repo builder only. Expected exit codes live in tests/ (e2e), not here.
+versions:
+  base:        {patch: null}
+  correct:     {patch: patches/correct.patch}
+  incomplete:  {patch: patches/incomplete.patch}
+  regression:  {patch: patches/regression.patch}
