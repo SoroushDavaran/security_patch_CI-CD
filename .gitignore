@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+
+# Tool run outputs (evidence is committed explicitly; scratch runs are not)
+/work/
+/out/
+*.tmp
+
+# Build artifacts that must never land in committed target sources
+targets/*/src-base/**/*.o
+targets/*/src-base/**/*.lo
+targets/*/src-base/**/*.la
+targets/*/src-base/**/.libs/
+targets/*/src-base/**/.deps/
+targets/*/src-base/config.log
+targets/*/src-base/config.status
+
+# OS
+.DS_Store
+Thumbs.db

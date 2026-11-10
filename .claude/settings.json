@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(~/.ssh/**)", "Edit(~/.ssh/**)",
+      "Bash(sudo *)",
+      "Bash(git push *)"
+    ]
+  },
+  "sandbox": { "enabled": true }
+}

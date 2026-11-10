@@ -1,0 +1,57 @@
+=================================================================
+==20209==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x6e6bd63eba40 at pc 0x63365018fec9 bp 0x7ffe669a97f0 sp 0x7ffe669a97e8
+WRITE of size 1 at 0x6e6bd63eba40 thread T0
+    #0 0x63365018fec8 in check_literal /tmp/jqt/src/jv_parse.c:488:30
+    #1 0x63365018e2b1 in jv_parser_next /tmp/jqt/src/jv_parse.c:782:16
+    #2 0x6336501ab4c6 in jq_util_input_next_input /tmp/jqt/src/util.c:444:15
+    #3 0x63365016c8aa in main /tmp/jqt/src/main.c:528:34
+    #4 0x715bd702a600  (/usr/lib/x86_64-linux-gnu/libc.so.6+0x2a600) (BuildId: 066527e430a32768d82741e00b81eebb1a872294)
+    #5 0x715bd702a717 in __libc_start_main (/usr/lib/x86_64-linux-gnu/libc.so.6+0x2a717) (BuildId: 066527e430a32768d82741e00b81eebb1a872294)
+    #6 0x633650081644 in _start (/tmp/jqt/src/jq+0x5e644) (BuildId: 957a0f13ab39127d0f5f7e02502b07318781a764)
+
+0x6e6bd63eba40 is located 0 bytes after 256-byte region [0x6e6bd63eb940,0x6e6bd63eba40)
+allocated by thread T0 here:
+    #0 0x633650126ff0 in realloc (/tmp/jqt/src/jq+0x103ff0) (BuildId: 957a0f13ab39127d0f5f7e02502b07318781a764)
+    #1 0x6336501a7790 in jv_mem_realloc /tmp/jqt/src/jv_alloc.c:162:7
+    #2 0x633650190344 in tokenadd /tmp/jqt/src/jv_parse.c:388:19
+    #3 0x63365018d9c6 in scan /tmp/jqt/src/jv_parse.c:626:7
+    #4 0x63365018d9c6 in jv_parser_next /tmp/jqt/src/jv_parse.c:743:11
+    #5 0x6336501ab4c6 in jq_util_input_next_input /tmp/jqt/src/util.c:444:15
+    #6 0x63365016c8aa in main /tmp/jqt/src/main.c:528:34
+    #7 0x715bd702a600  (/usr/lib/x86_64-linux-gnu/libc.so.6+0x2a600) (BuildId: 066527e430a32768d82741e00b81eebb1a872294)
+    #8 0x715bd702a717 in __libc_start_main (/usr/lib/x86_64-linux-gnu/libc.so.6+0x2a717) (BuildId: 066527e430a32768d82741e00b81eebb1a872294)
+    #9 0x633650081644 in _start (/tmp/jqt/src/jq+0x5e644) (BuildId: 957a0f13ab39127d0f5f7e02502b07318781a764)
+
+SUMMARY: AddressSanitizer: heap-buffer-overflow /tmp/jqt/src/jv_parse.c:488:30 in check_literal
+Shadow bytes around the buggy address:
+  0x6e6bd63eb780: fd fd fd fd fd fd fd fd fa fa fa fa fa fa fa fa
+  0x6e6bd63eb800: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+  0x6e6bd63eb880: 00 00 00 00 00 00 00 00 00 00 fa fa fa fa fa fa
+  0x6e6bd63eb900: fa fa fa fa fa fa fa fa 00 00 00 00 00 00 00 00
+  0x6e6bd63eb980: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+=>0x6e6bd63eba00: 00 00 00 00 00 00 00 00[fa]fa fa fa fa fa fa fa
+  0x6e6bd63eba80: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x6e6bd63ebb00: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x6e6bd63ebb80: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x6e6bd63ebc00: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+  0x6e6bd63ebc80: fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa fa
+Shadow byte legend (one shadow byte represents 8 application bytes):
+  Addressable:           00
+  Partially addressable: 01 02 03 04 05 06 07 
+  Heap left redzone:       fa
+  Freed heap region:       fd
+  Stack left redzone:      f1
+  Stack mid redzone:       f2
+  Stack right redzone:     f3
+  Stack after return:      f5
+  Stack use after scope:   f8
+  Global redzone:          f9
+  Global init order:       f6
+  Poisoned by user:        f7
+  Container overflow:      fc
+  Array cookie:            ac
+  Intra object redzone:    bb
+  ASan internal:           fe
+  Left alloca redzone:     ca
+  Right alloca redzone:    cb
+==20209==ABORTING
