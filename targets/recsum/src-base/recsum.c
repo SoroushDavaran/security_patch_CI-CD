@@ -9,8 +9,9 @@
  * reported as malformed (the whole run then exits non-zero).
  *
  * NOTE: this is a deliberately vulnerable teaching target. The base version
- * copies the parsed name and city into fixed 32-byte stack buffers with strcpy(),
- * which overflows for longer fields (stack-buffer-overflow).
+ * copies the parsed name and city into fixed 32-byte stack buffers with an
+ * unbounded character-copy loop, which overflows for longer fields
+ * (stack-buffer-overflow).
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,12 +20,21 @@
 #define MAX_LINE 8192
 #define FIELD_CAP 32
 
+/* Copy a NUL-terminated string into dst. BUG: no bound check -> overflows dst
+ * for sources of FIELD_CAP bytes or more. noinline keeps the crash frame stable. */
+static __attribute__((noinline)) void copy_field(char *dst, const char *src) {
+    size_t i = 0;
+    do {
+        dst[i] = src[i];
+    } while (src[i++] != '\0');
+}
+
 /* Copy a record's fields into fixed stack buffers and print it. */
 static void emit(const char *name_field, const char *city_field, long score, long *total) {
     char name[FIELD_CAP];
     char city[FIELD_CAP];
-    strcpy(name, name_field);   /* BUG: no bound check -> overflow if name_field >= 32 */
-    strcpy(city, city_field);   /* BUG: no bound check -> overflow if city_field >= 32 */
+    copy_field(name, name_field);   /* BUG: unbounded -> overflow if name_field >= 32 */
+    copy_field(city, city_field);   /* BUG: unbounded -> overflow if city_field >= 32 */
     printf("%s from %s: %ld\n", name, city, score);
     *total += score;
 }

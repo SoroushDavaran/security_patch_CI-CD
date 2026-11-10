@@ -24,14 +24,20 @@ instrumented**, so nothing is caught). Always: (a) build via a script file piped
 `bash -s`, not a long inline string; (b) verify with `nm jv_parse.o | grep -c asan` > 0.
 The tool itself avoids this by passing build commands as **argv lists** (no shell).
 
-## Milestone 2 — Targets, versions, oracles (step 2)
-- **done** jq base source imported to `targets/jq/src-base` (jq 1.5, sha256 of tarball
-  `c4d2bfec…f493c`; clean, offline-buildable — shipped parser.c/lexer.c).
-- **pending** jq four versions as patch files (correct / incomplete / regression) + alt trigger.
-- **pending** jq `target.yaml`, `ORACLE.md`, `VERSIONS.md`, test sets.
-- **pending** Target B (second C program) with four versions + oracle.
-- **pending** Gate: base vuln reproduces (A ✔ pre-tool; B pending) and functional tests pass on base.
-- **pending** Note in PROGRESS that targets/patches/oracles await instructor approval (continue meanwhile).
+## Milestone 2 — Targets, versions, oracles (step 2) — DONE (verified)
+- **verified** jq (CVE-2015-8863 heap overflow): base source in `targets/jq/src-base`; four
+  versions via `patches/{correct,incomplete,regression}.patch`; `target.yaml`, `ORACLE.md`,
+  `VERSIONS.md`, functional/boundary/invalid/security test sets; alt trigger `sec_num768`.
+- **verified** recsum (self-written, stack overflow): base `targets/recsum/src-base/recsum.c`;
+  four versions; README spec + ORACLE + VERSIONS; alt trigger `sec_city100`. Release canary AND
+  sanitized ASan both confirmed (two distinct detection mechanisms).
+- **verified** Gate: base vuln reproduces on BOTH targets (evidence in docs/evidence/*matrix.md and
+  ASan logs); functional tests pass on base; full behavior matrix matches intended verdicts
+  (base→vuln, correct→0, incomplete→10, regression→20).
+- **verified** `scripts/build_target_repo.sh` builds a per-version git repo (base + 3 branches).
+- **NOTE (approval gate):** per the assignment, targets/patches/oracles/expected-results are to be
+  approved by the instructor at the design stage. `ORACLE.md`/`VERSIONS.md` are that design.
+  Continuing with implementation as instructed (the user said to proceed without waiting).
 
 ## Milestone 3 — Implement modules (step 3)  — pending
 config, build, run, classify, correlate, verdict, minimize, repro, hardening, report, cli.

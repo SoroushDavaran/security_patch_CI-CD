@@ -1,15 +1,18 @@
 diff --git a/recsum.c b/recsum.c
-index 7644084..c594197 100755
+index daae32d..bfb7dd7 100755
 --- a/recsum.c
 +++ b/recsum.c
-@@ -23,8 +23,8 @@
- static void emit(const char *name_field, const char *city_field, long score, long *total) {
-     char name[FIELD_CAP];
-     char city[FIELD_CAP];
--    strcpy(name, name_field);   /* BUG: no bound check -> overflow if name_field >= 32 */
--    strcpy(city, city_field);   /* BUG: no bound check -> overflow if city_field >= 32 */
-+    snprintf(name, sizeof name, "%s", name_field);
-+    snprintf(city, sizeof city, "%s", city_field);
-     printf("%s from %s: %ld\n", name, city, score);
-     *total += score;
+@@ -24,9 +24,11 @@
+  * for sources of FIELD_CAP bytes or more. noinline keeps the crash frame stable. */
+ static __attribute__((noinline)) void copy_field(char *dst, const char *src) {
+     size_t i = 0;
+-    do {
++    while (i < FIELD_CAP - 1 && src[i] != '\0') {
+         dst[i] = src[i];
+-    } while (src[i++] != '\0');
++        i++;
++    }
++    dst[i] = '\0';
  }
+ 
+ /* Copy a record's fields into fixed stack buffers and print it. */

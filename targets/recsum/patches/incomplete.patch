@@ -1,15 +1,26 @@
 diff --git a/recsum.c b/recsum.c
-index 7644084..275293e 100755
+index daae32d..083c082 100755
 --- a/recsum.c
 +++ b/recsum.c
-@@ -23,8 +23,8 @@
+@@ -29,11 +29,20 @@ static __attribute__((noinline)) void copy_field(char *dst, const char *src) {
+     } while (src[i++] != '\0');
+ }
+ 
++static __attribute__((noinline)) void copy_field_safe(char *dst, const char *src) {
++    size_t i = 0;
++    while (i < FIELD_CAP - 1 && src[i] != '\0') {
++        dst[i] = src[i];
++        i++;
++    }
++    dst[i] = '\0';
++}
++
+ /* Copy a record's fields into fixed stack buffers and print it. */
  static void emit(const char *name_field, const char *city_field, long score, long *total) {
      char name[FIELD_CAP];
      char city[FIELD_CAP];
--    strcpy(name, name_field);   /* BUG: no bound check -> overflow if name_field >= 32 */
--    strcpy(city, city_field);   /* BUG: no bound check -> overflow if city_field >= 32 */
-+    snprintf(name, sizeof name, "%s", name_field);
-+    strcpy(city, city_field);   /* still unbounded */
+-    copy_field(name, name_field);   /* BUG: unbounded -> overflow if name_field >= 32 */
++    copy_field_safe(name, name_field); /* name bounded */
+     copy_field(city, city_field);   /* BUG: unbounded -> overflow if city_field >= 32 */
      printf("%s from %s: %ld\n", name, city, score);
      *total += score;
- }
