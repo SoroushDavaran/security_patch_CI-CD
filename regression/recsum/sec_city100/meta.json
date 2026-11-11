@@ -1,0 +1,18 @@
+{
+  "target": "recsum",
+  "id": "sec_city100",
+  "signature": "stack-buffer-overflow@copy_field@recsum.c",
+  "error_type": "stack-buffer-overflow",
+  "delivery": "file",
+  "args": [
+    "{INPUT}"
+  ],
+  "expect_on_base": {
+    "signature": "stack-buffer-overflow@copy_field@recsum.c"
+  },
+  "expect_on_patch": {
+    "no_such_error": true,
+    "expect_stdout": null,
+    "expect_exit": null
+  }
+}

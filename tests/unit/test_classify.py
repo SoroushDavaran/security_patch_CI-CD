@@ -64,6 +64,17 @@ def test_ubsan_division_by_zero():
     assert c.signature.func == "divide" and c.signature.file == "calc.c"
 
 
+UBSAN_OOB = ("/app/rec.c:10:9: runtime error: index 40 out of bounds for type "
+             "'volatile char[40]'\n    #0 0x1 in emit /app/rec.c:10:9\n")
+
+
+def test_ubsan_out_of_bounds_is_confirmed_memory_error():
+    c = classify(mk(ubsan=UBSAN_OOB))
+    assert c.error_type == "array-index-out-of-bounds"
+    assert c.mechanism == "ubsan" and c.confirmed is True
+    assert c.signature.func == "emit" and c.signature.file == "rec.c"
+
+
 def test_stack_canary_is_confirmed():
     c = classify(mk(stderr=b"*** stack smashing detected ***: terminated\n", sig=signal.SIGABRT))
     assert c.error_type == "stack-buffer-overflow"

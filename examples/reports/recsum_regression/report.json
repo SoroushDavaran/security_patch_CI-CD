@@ -1,0 +1,560 @@
+{
+  "tool_version": "1.0.0",
+  "target": "recsum",
+  "inputs": {
+    "repo": "/home/asus/pvt-scratch/work/recsum",
+    "base_rev": "base",
+    "patched_rev": "regression",
+    "patch_file": null,
+    "base_commit": "f72baf7aec9787d436043e78fbafe8f19a73868e",
+    "patched_commit": "224112ec68f93c7f24c294b0051a87ae6afdc911",
+    "patch_sha256": null
+  },
+  "environment": {
+    "tool": "pvt",
+    "isolation": "process group + rlimits + fixed env (run inside container for full isolation)"
+  },
+  "builds": {
+    "base": {
+      "commit": "f72baf7aec9787d436043e78fbafe8f19a73868e",
+      "patch_sha256": null,
+      "binaries": {
+        "release": {
+          "sha256": "1ad6f2687e6044f82720b9dc4dbf59f3a18195e85313166f64645eb1ea7bece9",
+          "compiler": "cc",
+          "compiler_version": "cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+          "cflags": [],
+          "ldflags": []
+        },
+        "sanitized": {
+          "sha256": "5c8d1f2d5f4a8263d32fc3fc6880c0bb54300afe9634a6d8bcab1ca23111755a",
+          "compiler": "clang",
+          "compiler_version": "Ubuntu clang version 21.1.8 (6ubuntu1)",
+          "cflags": [
+            "-fsanitize=address,undefined",
+            "-fno-sanitize-recover=undefined",
+            "-fno-omit-frame-pointer",
+            "-g",
+            "-O1"
+          ],
+          "ldflags": [
+            "-fsanitize=address,undefined"
+          ]
+        }
+      }
+    },
+    "patched": {
+      "commit": "224112ec68f93c7f24c294b0051a87ae6afdc911",
+      "patch_sha256": null,
+      "binaries": {
+        "release": {
+          "sha256": "a3f966cd10e3f383f4b63957e2fd92bd93553c5860b549caf7dff1d2eaa03635",
+          "compiler": "cc",
+          "compiler_version": "cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+          "cflags": [],
+          "ldflags": []
+        },
+        "sanitized": {
+          "sha256": "9b2ea9479a53471738500e3024f3814379d6c7cdf46f1d4f2b0c6b90777d443c",
+          "compiler": "clang",
+          "compiler_version": "Ubuntu clang version 21.1.8 (6ubuntu1)",
+          "cflags": [
+            "-fsanitize=address,undefined",
+            "-fno-sanitize-recover=undefined",
+            "-fno-omit-frame-pointer",
+            "-g",
+            "-O1"
+          ],
+          "ldflags": [
+            "-fsanitize=address,undefined"
+          ]
+        }
+      }
+    }
+  },
+  "test_runs": [
+    {
+      "input_id": "sec_name100",
+      "source": "config",
+      "base": {
+        "sanitized": "signal SIGABRT(6)",
+        "release": "exit 0",
+        "classification": {
+          "error_type": "stack-buffer-overflow",
+          "mechanism": "asan",
+          "confirmed": true,
+          "signature": "stack-buffer-overflow@copy_field@recsum.c",
+          "signature_parts": {
+            "error_type": "stack-buffer-overflow",
+            "func": "copy_field",
+            "file": "recsum.c"
+          },
+          "detail": "AddressSanitizer report"
+        }
+      },
+      "patched": {
+        "sanitized": "exit 1",
+        "release": "exit 1",
+        "classification": {
+          "error_type": null,
+          "mechanism": "none",
+          "confirmed": false,
+          "signature": null,
+          "signature_parts": null,
+          "detail": "exit 1"
+        }
+      }
+    },
+    {
+      "input_id": "sec_city100",
+      "source": "config",
+      "base": {
+        "sanitized": "signal SIGABRT(6)",
+        "release": "exit 0",
+        "classification": {
+          "error_type": "stack-buffer-overflow",
+          "mechanism": "asan",
+          "confirmed": true,
+          "signature": "stack-buffer-overflow@copy_field@recsum.c",
+          "signature_parts": {
+            "error_type": "stack-buffer-overflow",
+            "func": "copy_field",
+            "file": "recsum.c"
+          },
+          "detail": "AddressSanitizer report"
+        }
+      },
+      "patched": {
+        "sanitized": "exit 0",
+        "release": "exit 0",
+        "classification": {
+          "error_type": null,
+          "mechanism": "none",
+          "confirmed": false,
+          "signature": null,
+          "signature_parts": null,
+          "detail": "exit 0"
+        }
+      }
+    },
+    {
+      "input_id": "corpus:sec_city100",
+      "source": "corpus",
+      "base": {
+        "sanitized": "signal SIGABRT(6)",
+        "release": "exit 0",
+        "classification": {
+          "error_type": "stack-buffer-overflow",
+          "mechanism": "asan",
+          "confirmed": true,
+          "signature": "stack-buffer-overflow@copy_field@recsum.c",
+          "signature_parts": {
+            "error_type": "stack-buffer-overflow",
+            "func": "copy_field",
+            "file": "recsum.c"
+          },
+          "detail": "AddressSanitizer report"
+        }
+      },
+      "patched": {
+        "sanitized": "exit 0",
+        "release": "exit 0",
+        "classification": {
+          "error_type": null,
+          "mechanism": "none",
+          "confirmed": false,
+          "signature": null,
+          "signature_parts": null,
+          "detail": "exit 0"
+        }
+      }
+    },
+    {
+      "input_id": "corpus:sec_name100",
+      "source": "corpus",
+      "base": {
+        "sanitized": "signal SIGABRT(6)",
+        "release": "exit 0",
+        "classification": {
+          "error_type": "stack-buffer-overflow",
+          "mechanism": "asan",
+          "confirmed": true,
+          "signature": "stack-buffer-overflow@copy_field@recsum.c",
+          "signature_parts": {
+            "error_type": "stack-buffer-overflow",
+            "func": "copy_field",
+            "file": "recsum.c"
+          },
+          "detail": "AddressSanitizer report"
+        }
+      },
+      "patched": {
+        "sanitized": "exit 1",
+        "release": "exit 1",
+        "classification": {
+          "error_type": null,
+          "mechanism": "none",
+          "confirmed": false,
+          "signature": null,
+          "signature_parts": null,
+          "detail": "exit 1"
+        }
+      }
+    }
+  ],
+  "findings": [
+    {
+      "input_id": "sec_name100",
+      "signature": "stack-buffer-overflow@copy_field@recsum.c",
+      "error_type": "stack-buffer-overflow",
+      "mechanism": "asan",
+      "termination": "signal SIGABRT(6)",
+      "relation": {
+        "relation": "linked",
+        "evidence": [
+          "changed function emit appears in the stack trace",
+          "same input behaves differently on base vs patched (corresponding build)"
+        ],
+        "changed_functions": [
+          "__attribute__",
+          "emit"
+        ]
+      },
+      "original_len": 109,
+      "minimized_len": 35,
+      "bundle": "/home/asus/pvt-scratch/out/recsum_regression/bundles/recsum_sec_name100",
+      "replays": {
+        "flaky": false,
+        "stable_signature": "stack-buffer-overflow@copy_field@recsum.c",
+        "replays": [
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          }
+        ]
+      },
+      "minimized_replays": {
+        "flaky": false,
+        "stable_signature": "stack-buffer-overflow@copy_field@recsum.c",
+        "replays": [
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          }
+        ]
+      },
+      "status": "FIXED"
+    },
+    {
+      "input_id": "sec_city100",
+      "signature": "stack-buffer-overflow@copy_field@recsum.c",
+      "error_type": "stack-buffer-overflow",
+      "mechanism": "asan",
+      "termination": "signal SIGABRT(6)",
+      "relation": {
+        "relation": "linked",
+        "evidence": [
+          "changed function emit appears in the stack trace",
+          "same input behaves differently on base vs patched (corresponding build)"
+        ],
+        "changed_functions": [
+          "__attribute__",
+          "emit"
+        ]
+      },
+      "original_len": 107,
+      "minimized_len": 35,
+      "bundle": "/home/asus/pvt-scratch/out/recsum_regression/bundles/recsum_sec_city100",
+      "replays": {
+        "flaky": false,
+        "stable_signature": "stack-buffer-overflow@copy_field@recsum.c",
+        "replays": [
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          }
+        ]
+      },
+      "minimized_replays": {
+        "flaky": false,
+        "stable_signature": "stack-buffer-overflow@copy_field@recsum.c",
+        "replays": [
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          }
+        ]
+      },
+      "status": "FIXED"
+    },
+    {
+      "input_id": "corpus:sec_city100",
+      "signature": "stack-buffer-overflow@copy_field@recsum.c",
+      "error_type": "stack-buffer-overflow",
+      "mechanism": "asan",
+      "termination": "signal SIGABRT(6)",
+      "relation": {
+        "relation": "linked",
+        "evidence": [
+          "changed function emit appears in the stack trace",
+          "same input behaves differently on base vs patched (corresponding build)"
+        ],
+        "changed_functions": [
+          "__attribute__",
+          "emit"
+        ]
+      },
+      "original_len": 35,
+      "minimized_len": 35,
+      "bundle": "/home/asus/pvt-scratch/out/recsum_regression/bundles/recsum_corpus_sec_city100",
+      "replays": {
+        "flaky": false,
+        "stable_signature": "stack-buffer-overflow@copy_field@recsum.c",
+        "replays": [
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          }
+        ]
+      },
+      "minimized_replays": {
+        "flaky": false,
+        "stable_signature": "stack-buffer-overflow@copy_field@recsum.c",
+        "replays": [
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          }
+        ]
+      },
+      "status": "FIXED"
+    },
+    {
+      "input_id": "corpus:sec_name100",
+      "signature": "stack-buffer-overflow@copy_field@recsum.c",
+      "error_type": "stack-buffer-overflow",
+      "mechanism": "asan",
+      "termination": "signal SIGABRT(6)",
+      "relation": {
+        "relation": "linked",
+        "evidence": [
+          "changed function emit appears in the stack trace",
+          "same input behaves differently on base vs patched (corresponding build)"
+        ],
+        "changed_functions": [
+          "__attribute__",
+          "emit"
+        ]
+      },
+      "original_len": 35,
+      "minimized_len": 35,
+      "bundle": "/home/asus/pvt-scratch/out/recsum_regression/bundles/recsum_corpus_sec_name100",
+      "replays": {
+        "flaky": false,
+        "stable_signature": "stack-buffer-overflow@copy_field@recsum.c",
+        "replays": [
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          }
+        ]
+      },
+      "minimized_replays": {
+        "flaky": false,
+        "stable_signature": "stack-buffer-overflow@copy_field@recsum.c",
+        "replays": [
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          }
+        ]
+      },
+      "status": "FIXED"
+    }
+  ],
+  "functional": [
+    {
+      "id": "fn_two",
+      "kind": "functional",
+      "base_pass": true,
+      "patched_pass": true,
+      "is_regression": false
+    },
+    {
+      "id": "fn_one",
+      "kind": "functional",
+      "base_pass": true,
+      "patched_pass": true,
+      "is_regression": false
+    },
+    {
+      "id": "bd_name9",
+      "kind": "boundary",
+      "base_pass": true,
+      "patched_pass": false,
+      "is_regression": true
+    },
+    {
+      "id": "inv_nocomma",
+      "kind": "invalid",
+      "base_pass": true,
+      "patched_pass": true,
+      "is_regression": false
+    },
+    {
+      "id": "inv_onecomma",
+      "kind": "invalid",
+      "base_pass": true,
+      "patched_pass": true,
+      "is_regression": false
+    }
+  ],
+  "hardening": {
+    "base": {
+      "binary": "/home/asus/pvt-scratch/out/recsum_regression/work/wt-base-release-0/recsum",
+      "error": null,
+      "properties": {
+        "pie": {
+          "value": "yes",
+          "evidence": "ET_DYN with PT_INTERP"
+        },
+        "nx": {
+          "value": "yes",
+          "evidence": "PT_GNU_STACK present and non-executable"
+        },
+        "relro": {
+          "value": "full",
+          "evidence": "PT_GNU_RELRO + DF_BIND_NOW"
+        },
+        "canary": {
+          "value": "yes",
+          "evidence": "__stack_chk_fail referenced in symbols/relocations"
+        }
+      }
+    },
+    "patched": {
+      "binary": "/home/asus/pvt-scratch/out/recsum_regression/work/wt-patched-release-2/recsum",
+      "error": null,
+      "properties": {
+        "pie": {
+          "value": "yes",
+          "evidence": "ET_DYN with PT_INTERP"
+        },
+        "nx": {
+          "value": "yes",
+          "evidence": "PT_GNU_STACK present and non-executable"
+        },
+        "relro": {
+          "value": "full",
+          "evidence": "PT_GNU_RELRO + DF_BIND_NOW"
+        },
+        "canary": {
+          "value": "yes",
+          "evidence": "__stack_chk_fail referenced in symbols/relocations"
+        }
+      }
+    },
+    "warnings": [],
+    "caveats": [
+      "PIE enables ASLR for the executable but does not prove ASLR is enabled at runtime (that depends on the OS/kernel setting).",
+      "A stack-canary symbol means the stack protector is linked, not that every function is instrumented."
+    ]
+  },
+  "flags": {
+    "build_config_error": false,
+    "security_failure": false,
+    "functional_regression": true,
+    "inconclusive": false
+  },
+  "exit_code": 20,
+  "exit_label": "FUNC_REGRESSION",
+  "reasons": []
+}

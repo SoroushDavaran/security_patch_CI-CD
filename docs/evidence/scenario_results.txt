@@ -1,0 +1,16 @@
+Scenario sweep (scripts/run_scenarios.sh), run in the foreground on the ext4 filesystem.
+Each line is the tool's exit code for `pvt validate --base base --patched <version>`.
+
+jq      base->correct    : exit 0   (PASS)
+jq      base->incomplete : exit 10  (VULN_REMAINS_OR_NEW_ISSUE)
+jq      base->regression : exit 20  (FUNC_REGRESSION)
+recsum  base->correct    : exit 0   (PASS)
+recsum  base->incomplete : exit 10  (VULN_REMAINS_OR_NEW_ISSUE)
+recsum  base->regression : exit 20  (FUNC_REGRESSION)
+recsum  corpus pickup on re-run     : PASS (second run reads regression/ corpus inputs)
+
+Reports: examples/reports/<target>_<version>/report.{json,md}
+Corpus:  regression/<target>/<id>/{input.bin,meta.json}
+
+Note: build worktrees must be on a disk-backed filesystem (ext4), not the host's tmpfs /tmp
+(3.8 GB RAM) — putting jq's ASan worktrees on tmpfs exhausts RAM and the OOM killer aborts the run.

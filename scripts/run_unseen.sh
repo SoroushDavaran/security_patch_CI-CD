@@ -10,6 +10,7 @@ WORK="${WORK:-/tmp/unseen_work}"
 OUT="${OUT:-/tmp/unseen_out}"
 REG="${REG:-/tmp/unseen_reg}"
 rm -rf "$WORK" "$OUT" "$REG"
+mkdir -p "$WORK" "$OUT" "$REG"
 bash scripts/build_target_repo.sh targets/recsum "$WORK" >/dev/null || { echo "repo build failed"; exit 2; }
 
 declare -A EXPECT=( [comment_only]=10 [caller_fix]=0 [new_issue]=10 [build_break]=30 [harden_weaken]=0 )

@@ -27,7 +27,7 @@ MEMORY_SAFETY_TYPES = {
     "dynamic-stack-buffer-overflow", "negative-size-param",
     # UBSan-classified runtime errors that the assignment treats as errors (R11):
     "division-by-zero", "shift-out-of-bounds", "signed-integer-overflow",
-    "load-of-misaligned-address", "object-size-mismatch",
+    "load-of-misaligned-address", "object-size-mismatch", "array-index-out-of-bounds",
 }
 
 MECH_ASAN = "asan"
@@ -124,6 +124,8 @@ def _classify_asan(log: str) -> Classification:
 
 def _ubsan_type(msg: str) -> str:
     msg = msg.lower()
+    if "out of bounds" in msg or "out-of-bounds for" in msg:
+        return "array-index-out-of-bounds"
     if "division by zero" in msg:
         return "division-by-zero"
     if "shift" in msg:

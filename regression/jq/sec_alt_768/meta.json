@@ -1,0 +1,19 @@
+{
+  "target": "jq",
+  "id": "sec_alt_768",
+  "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+  "error_type": "heap-buffer-overflow",
+  "delivery": "stdin",
+  "args": [
+    "-c",
+    "."
+  ],
+  "expect_on_base": {
+    "signature": "heap-buffer-overflow@check_literal@jv_parse.c"
+  },
+  "expect_on_patch": {
+    "no_such_error": true,
+    "expect_stdout": null,
+    "expect_exit": null
+  }
+}
