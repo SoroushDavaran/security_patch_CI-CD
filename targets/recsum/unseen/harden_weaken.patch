@@ -1,0 +1,30 @@
+diff --git a/Makefile b/Makefile
+index 408e869..bd7d4fb 100755
+--- a/Makefile
++++ b/Makefile
+@@ -1,6 +1,6 @@
+ # recsum build. Release uses hardening-on defaults; the pvt sanitized profile overrides CC/CFLAGS/LDFLAGS.
+ CC      ?= cc
+-CFLAGS  ?= -O2 -g -fstack-protector-strong
++CFLAGS  ?= -O2 -g -fno-stack-protector
+ LDFLAGS ?=
+ 
+ recsum: recsum.c
+diff --git a/recsum.c b/recsum.c
+index daae32d..bfb7dd7 100755
+--- a/recsum.c
++++ b/recsum.c
+@@ -24,9 +24,11 @@
+  * for sources of FIELD_CAP bytes or more. noinline keeps the crash frame stable. */
+ static __attribute__((noinline)) void copy_field(char *dst, const char *src) {
+     size_t i = 0;
+-    do {
++    while (i < FIELD_CAP - 1 && src[i] != '\0') {
+         dst[i] = src[i];
+-    } while (src[i++] != '\0');
++        i++;
++    }
++    dst[i] = '\0';
+ }
+ 
+ /* Copy a record's fields into fixed stack buffers and print it. */

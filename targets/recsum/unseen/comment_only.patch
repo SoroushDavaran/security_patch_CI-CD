@@ -1,0 +1,12 @@
+diff --git a/recsum.c b/recsum.c
+index daae32d..449d231 100755
+--- a/recsum.c
++++ b/recsum.c
+@@ -30,6 +30,7 @@ static __attribute__((noinline)) void copy_field(char *dst, const char *src) {
+ }
+ 
+ /* Copy a record's fields into fixed stack buffers and print it. */
++/* Reviewed: looks fine. (no actual change) */
+ static void emit(const char *name_field, const char *city_field, long score, long *total) {
+     char name[FIELD_CAP];
+     char city[FIELD_CAP];

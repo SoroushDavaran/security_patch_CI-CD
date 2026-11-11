@@ -1,0 +1,12 @@
+diff --git a/recsum.c b/recsum.c
+index daae32d..61489a1 100755
+--- a/recsum.c
++++ b/recsum.c
+@@ -56,6 +56,7 @@ static int parse_line(char *line, char **name, char **city, long *score) {
+ }
+ 
+ int main(int argc, char **argv) {
++    this is not valid C @@@
+     FILE *in = stdin;
+     if (argc > 1) {
+         in = fopen(argv[1], "r");

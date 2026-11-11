@@ -53,8 +53,36 @@ NOTE: remaining to wire the above into cli.py so an end-to-end `pvt validate` ru
 (integration/e2e tests), step 5 (unseen patches), step 6 (fresh-clone validate), step 7 (final audit),
 plus Dockerfile, CI workflow, README/DESIGN/DEFENSE docs.
 
-## Milestone 3 — Implement modules (step 3)  — (continued) pending
-minimize, repro, report, cli.
+## Milestone 3 — Implement modules (step 3) — DONE
+All 11 modules implemented: config, run, classify, build, correlate, verdict, minimize, repro,
+hardening, report, cli. `pvt validate`/`replay` run end-to-end.
+
+## Milestone 4 — Tests (step 4) — DONE (58 tests passing)
+- Unit: classify, config, verdict (16 exit-code combos), correlate, minimize (ddmin), report keys,
+  anti-hardcoding grep (R2).
+- Integration (C fixtures): heap/stack overflow, UAF, double-free, null-deref, div-by-zero, timeout,
+  exit1 (not a vuln), caller-fix callee.
+- E2E through the CLI: recsum 0/10/20, corpus pickup on 2nd run, renamed-patch independence (R26),
+  build-break→30, bundle replay; jq real-CVE incomplete→10.
+Command: `make test` (unit+integration) and `make e2e`. All build/run in WSL on the native fs
+(`/tmp`); running on `/mnt/d` is correct but slow (9p overhead) — use native fs for scenario runs.
+
+## Milestone 5 — Unseen-patch check (step 5) — artifacts ready, run pending
+`targets/recsum/unseen/{comment_only,caller_fix,new_issue,build_break,harden_weaken}.patch` with
+expectations in `docs/UNSEEN.md` (10/0/10/30/0+warning). Runner `scripts/run_unseen.sh` (also checks
+name-independence). To run after the scenario sweep finishes (avoid CPU contention).
+
+## Milestone 6 — Validate from scratch (step 6) — in progress
+`make scenarios` running on native fs to populate `examples/reports/` and `regression/` as evidence.
+
+## Milestone 7 — Final audit (step 7) — pending
+Write `docs/FINAL_AUDIT.md` from the final runs (R1–R31). Deliverables present: README, DESIGN,
+DEFENSE, Dockerfile, Makefile, CI workflow.
+
+## Deliverables status
+Done: tool code, both targets (4 versions each) + configs + oracles, tests, Dockerfile, Makefile,
+CI, README/DESIGN/DEFENSE/UNSEEN, scripts. Pending: run unseen + scenarios to completion, copy clean
+reports into examples/reports/ and corpus into regression/, write FINAL_AUDIT.
 
 ## Milestone 4 — Tests (step 4) — pending
 unit · integration (C fixtures) · e2e (targets × versions, exit codes).
