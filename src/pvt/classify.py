@@ -39,7 +39,7 @@ MECH_NONE = "none"
 
 _ASAN_TYPE = re.compile(r"ERROR:\s+AddressSanitizer:\s+([a-z0-9\-]+)")
 _ASAN_SEGV = re.compile(r"AddressSanitizer:\s+SEGV on unknown address\s+0x([0-9a-f]+)")
-# A stack frame that carries a source file:  #1 0x... in emit /path/recsum.c:26:5
+# A stack frame that carries a source file:  #1 0x... in <func> /path/<file>.c:<line>:<col>
 # The path class excludes ':' so the trailing :line[:col] is not swallowed into the path.
 _FRAME = re.compile(r"#\d+\s+0x[0-9a-f]+\s+in\s+(.+?)\s+([^\s():]+):(\d+)(?::\d+)?\s*$")
 _UBSAN_LINE = re.compile(r"(\S+):(\d+):(?:\d+:)?\s+runtime error:\s+(.+)")
@@ -109,6 +109,13 @@ def _classify_asan(log: str) -> Classification:
     else:
         m = _ASAN_TYPE.search(log)
         etype = m.group(1) if m else "asan-error"
+        # ASan phrases some errors as a sentence, e.g. "attempting double-free on 0x..." or
+        # "attempting free on address which was not malloc()-ed".
+        if etype == "attempting":
+            if "double-free" in log:
+                etype = "double-free"
+            elif "not malloc" in log or "free on address" in log:
+                etype = "bad-free"
     frame = _top_program_frame(log)
     sig = Signature(etype, frame[0], frame[1]) if frame else None
     confirmed = etype in MEMORY_SAFETY_TYPES and sig is not None

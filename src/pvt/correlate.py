@@ -23,7 +23,7 @@ _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@(.*)$")
 _DIFF_GIT = re.compile(r"^diff --git a/(.+?) b/(.+)$")
 _PLUSFILE = re.compile(r"^\+\+\+ b/(.+)$")
 _FUNC_IN_CONTEXT = re.compile(r"([A-Za-z_]\w*)\s*\(")
-# frame with file+line: "#2 0x.. in check_literal /path/jv_parse.c:488:30"
+# frame with file+line: "#2 0x.. in <func> /path/<file>.c:<line>:<col>"
 _FRAME = re.compile(r"#\d+\s+0x[0-9a-f]+\s+in\s+(.+?)\s+([^\s():]+):(\d+)(?::\d+)?\s*$")
 
 
