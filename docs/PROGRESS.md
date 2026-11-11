@@ -67,22 +67,31 @@ hardening, report, cli. `pvt validate`/`replay` run end-to-end.
 Command: `make test` (unit+integration) and `make e2e`. All build/run in WSL on the native fs
 (`/tmp`); running on `/mnt/d` is correct but slow (9p overhead) — use native fs for scenario runs.
 
-## Milestone 5 — Unseen-patch check (step 5) — artifacts ready, run pending
-`targets/recsum/unseen/{comment_only,caller_fix,new_issue,build_break,harden_weaken}.patch` with
-expectations in `docs/UNSEEN.md` (10/0/10/30/0+warning). Runner `scripts/run_unseen.sh` (also checks
-name-independence). To run after the scenario sweep finishes (avoid CPU contention).
+## Milestone 5 — Unseen-patch check (step 5) — DONE (verified)
+All five run as predicted (evidence `docs/evidence/unseen_results.txt`):
+comment_only→10, caller_fix→0 (relation linked), new_issue→10 (NEW_ISSUE), build_break→30,
+harden_weaken→0 (hardening warning). Each also run under a random file name → same verdict (R26).
 
-## Milestone 6 — Validate from scratch (step 6) — in progress
-`make scenarios` running on native fs to populate `examples/reports/` and `regression/` as evidence.
+## Milestone 6 — Validate from scratch (step 6) — DONE (verified)
+Scenario sweep run in the FOREGROUND on a disk-backed ext4 scratch (not tmpfs): jq and recsum each
+0/10/20 + recsum corpus pickup. `examples/reports/` (7 reports) and `regression/` (4 corpus entries)
+populated. Independent fresh clone reproduced it (`docs/evidence/fresh_clone_validation.txt`).
+- **Bug found & fixed (exit-4 incident):** the first attempt ran on tmpfs `/tmp` (3.8 GB RAM); jq's
+  ASan worktrees exhausted RAM → OOM killer aborted the shell (exit 4, not a tool code). Fix:
+  `run_scenarios.sh` builds on ext4 scratch and refuses tmpfs.
+- **Portability bug found by the fresh-clone audit & fixed:** jq `configure`/helper scripts were
+  tracked as mode 644 (imported on DrvFs with filemode=false) → `./configure` PermissionError →
+  exit 30 on a real clone. Fixed by setting the exec bit in git (commit 33cf909); re-verified.
 
-## Milestone 7 — Final audit (step 7) — pending
-Write `docs/FINAL_AUDIT.md` from the final runs (R1–R31). Deliverables present: README, DESIGN,
-DEFENSE, Dockerfile, Makefile, CI workflow.
+## Milestone 7 — Final audit (step 7) — DONE
+`docs/FINAL_AUDIT.md` written from the fresh-clone run: every requirement R1–R31 verified with the
+command, result and evidence file. Deliverables complete.
 
-## Deliverables status
-Done: tool code, both targets (4 versions each) + configs + oracles, tests, Dockerfile, Makefile,
-CI, README/DESIGN/DEFENSE/UNSEEN, scripts. Pending: run unseen + scenarios to completion, copy clean
-reports into examples/reports/ and corpus into regression/, write FINAL_AUDIT.
+## Deliverables status — COMPLETE
+Tool code (11 modules), both targets (4 versions each) + configs + oracles, 58 unit/integration tests
++ e2e, reproducer bundles, regression corpus, Dockerfile, Makefile, CI workflow, README + DESIGN +
+DEFENSE + UNSEEN + FINAL_AUDIT, scripts, generated reports. All scenario exit codes verified from a
+fresh clone.
 
 ## Milestone 4 — Tests (step 4) — pending
 unit · integration (C fixtures) · e2e (targets × versions, exit codes).

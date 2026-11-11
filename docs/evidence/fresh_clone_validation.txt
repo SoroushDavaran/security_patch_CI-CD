@@ -1,0 +1,22 @@
+Fresh-clone validation (MASTER_PROMPT step 6/7) at commit 1de7072.
+Cloned the repo to a disk-backed ext4 path and followed only the README.
+
+$ git clone <repo> ~/pvt-final && cd ~/pvt-final
+$ make venv            -> ok (PyYAML, pyelftools, pytest installed)
+$ make test            -> 58 passed (unit + integration)
+$ TARGETS=recsum scripts/run_scenarios.sh:
+    PASS  recsum base->correct    : exit 0
+    PASS  recsum base->incomplete : exit 10
+    PASS  recsum base->regression : exit 20
+    PASS  recsum corpus pickup on re-run
+$ TARGETS=jq scripts/run_scenarios.sh:
+    PASS  jq base->correct    : exit 0
+    PASS  jq base->incomplete : exit 10
+    PASS  jq base->regression : exit 20
+
+Reproducibility: the same inputs/binaries give the same verdicts across the working tree, the
+scenario sweep, and this independent fresh clone.
+
+Portability note: build worktrees must be on a disk-backed filesystem (ext4), not the host's tmpfs
+/tmp. The jq source's configure/helper scripts are tracked with the executable bit in git so a fresh
+clone onto ext4 can run ./configure (this was caught and fixed during this audit).
