@@ -27,3 +27,8 @@ Thumbs.db
 examples/reports/**/work/
 examples/reports/*.log
 work/
+
+
+# Ignore hidden files and directories
+.*
+!/.gitignore
