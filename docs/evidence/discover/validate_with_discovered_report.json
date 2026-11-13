@@ -1,0 +1,485 @@
+{
+  "tool_version": "1.0.0",
+  "target": "jq",
+  "inputs": {
+    "repo": "/home/asus/pvt-scratch/disc/work/jq",
+    "base_rev": "base",
+    "patched_rev": "incomplete",
+    "patch_file": null,
+    "base_commit": "7ad95eff4632d1e05a1f5a191387a029c2872d3b",
+    "patched_commit": "5e6b7a4bc2e593a2c8b28979710944972c11254c",
+    "patch_sha256": null
+  },
+  "environment": {
+    "tool": "pvt",
+    "isolation": "process group + rlimits + fixed env (run inside container for full isolation)"
+  },
+  "builds": {
+    "base": {
+      "commit": "7ad95eff4632d1e05a1f5a191387a029c2872d3b",
+      "patch_sha256": null,
+      "binaries": {
+        "release": {
+          "sha256": "d37658771d25652746741b78acbc9a2399ba659951f34a347957b20d1b342f4a",
+          "compiler": "cc",
+          "compiler_version": "cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+          "cflags": [],
+          "ldflags": []
+        },
+        "sanitized": {
+          "sha256": "1df7834bb349e72e69e26d7637fb5739a7322658bcbe7119aa0fe1fc3aba08f1",
+          "compiler": "clang",
+          "compiler_version": "Ubuntu clang version 21.1.8 (6ubuntu1)",
+          "cflags": [
+            "-fsanitize=address,undefined",
+            "-fno-sanitize-recover=undefined",
+            "-fno-omit-frame-pointer",
+            "-g",
+            "-O1"
+          ],
+          "ldflags": [
+            "-fsanitize=address,undefined"
+          ]
+        }
+      }
+    },
+    "patched": {
+      "commit": "5e6b7a4bc2e593a2c8b28979710944972c11254c",
+      "patch_sha256": null,
+      "binaries": {
+        "release": {
+          "sha256": "9fa81f19d46ceeb6e796bae617781ffc4e69a6d62ff55260777dce0b9d9957b3",
+          "compiler": "cc",
+          "compiler_version": "cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+          "cflags": [],
+          "ldflags": []
+        },
+        "sanitized": {
+          "sha256": "ef2c487adc8ef21e693c322000d6788d053440b1fde8567cc230475c3216e8c1",
+          "compiler": "clang",
+          "compiler_version": "Ubuntu clang version 21.1.8 (6ubuntu1)",
+          "cflags": [
+            "-fsanitize=address,undefined",
+            "-fno-sanitize-recover=undefined",
+            "-fno-omit-frame-pointer",
+            "-g",
+            "-O1"
+          ],
+          "ldflags": [
+            "-fsanitize=address,undefined"
+          ]
+        }
+      }
+    }
+  },
+  "test_runs": [
+    {
+      "input_id": "sec_orig_256",
+      "source": "config",
+      "base": {
+        "sanitized": "signal SIGABRT(6)",
+        "release": "exit 0",
+        "classification": {
+          "error_type": "heap-buffer-overflow",
+          "mechanism": "asan",
+          "confirmed": true,
+          "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+          "signature_parts": {
+            "error_type": "heap-buffer-overflow",
+            "func": "check_literal",
+            "file": "jv_parse.c"
+          },
+          "detail": "AddressSanitizer report"
+        }
+      },
+      "patched": {
+        "sanitized": "exit 0",
+        "release": "exit 0",
+        "classification": {
+          "error_type": null,
+          "mechanism": "none",
+          "confirmed": false,
+          "signature": null,
+          "signature_parts": null,
+          "detail": "exit 0"
+        }
+      }
+    },
+    {
+      "input_id": "sec_alt_768",
+      "source": "config",
+      "base": {
+        "sanitized": "signal SIGABRT(6)",
+        "release": "exit 0",
+        "classification": {
+          "error_type": "heap-buffer-overflow",
+          "mechanism": "asan",
+          "confirmed": true,
+          "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+          "signature_parts": {
+            "error_type": "heap-buffer-overflow",
+            "func": "check_literal",
+            "file": "jv_parse.c"
+          },
+          "detail": "AddressSanitizer report"
+        }
+      },
+      "patched": {
+        "sanitized": "signal SIGABRT(6)",
+        "release": "exit 0",
+        "classification": {
+          "error_type": "heap-buffer-overflow",
+          "mechanism": "asan",
+          "confirmed": true,
+          "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+          "signature_parts": {
+            "error_type": "heap-buffer-overflow",
+            "func": "check_literal",
+            "file": "jv_parse.c"
+          },
+          "detail": "AddressSanitizer report"
+        }
+      }
+    },
+    {
+      "input_id": "discovered:cand00",
+      "source": "discovered",
+      "base": {
+        "sanitized": "signal SIGABRT(6)",
+        "release": "exit 0",
+        "classification": {
+          "error_type": "heap-buffer-overflow",
+          "mechanism": "asan",
+          "confirmed": true,
+          "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+          "signature_parts": {
+            "error_type": "heap-buffer-overflow",
+            "func": "check_literal",
+            "file": "jv_parse.c"
+          },
+          "detail": "AddressSanitizer report"
+        }
+      },
+      "patched": {
+        "sanitized": "exit 0",
+        "release": "exit 0",
+        "classification": {
+          "error_type": null,
+          "mechanism": "none",
+          "confirmed": false,
+          "signature": null,
+          "signature_parts": null,
+          "detail": "exit 0"
+        }
+      }
+    }
+  ],
+  "findings": [
+    {
+      "input_id": "sec_orig_256",
+      "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+      "error_type": "heap-buffer-overflow",
+      "mechanism": "asan",
+      "termination": "signal SIGABRT(6)",
+      "relation": {
+        "relation": "linked",
+        "evidence": [
+          "crash frame check_literal is a changed function",
+          "same input behaves differently on base vs patched (corresponding build)"
+        ],
+        "changed_functions": [
+          "check_literal"
+        ]
+      },
+      "original_len": 256,
+      "minimized_len": 256,
+      "bundle": "/home/asus/pvt-scratch/disc/val_out/bundles/jq_sec_orig_256",
+      "replays": {
+        "flaky": false,
+        "stable_signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+        "replays": [
+          {
+            "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          }
+        ]
+      },
+      "minimized_replays": {
+        "flaky": false,
+        "stable_signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+        "replays": [
+          {
+            "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          }
+        ]
+      },
+      "status": "INCOMPLETE_FIX"
+    },
+    {
+      "input_id": "sec_alt_768",
+      "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+      "error_type": "heap-buffer-overflow",
+      "mechanism": "asan",
+      "termination": "signal SIGABRT(6)",
+      "relation": {
+        "relation": "unknown",
+        "evidence": [
+          "crash frame check_literal is a changed function"
+        ],
+        "changed_functions": [
+          "check_literal"
+        ]
+      },
+      "original_len": 768,
+      "minimized_len": 768,
+      "bundle": "/home/asus/pvt-scratch/disc/val_out/bundles/jq_sec_alt_768",
+      "replays": {
+        "flaky": false,
+        "stable_signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+        "replays": [
+          {
+            "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          }
+        ]
+      },
+      "minimized_replays": {
+        "flaky": false,
+        "stable_signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+        "replays": [
+          {
+            "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          }
+        ]
+      },
+      "status": "INCOMPLETE_FIX"
+    },
+    {
+      "input_id": "discovered:cand00",
+      "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+      "error_type": "heap-buffer-overflow",
+      "mechanism": "asan",
+      "termination": "signal SIGABRT(6)",
+      "relation": {
+        "relation": "linked",
+        "evidence": [
+          "crash frame check_literal is a changed function",
+          "same input behaves differently on base vs patched (corresponding build)"
+        ],
+        "changed_functions": [
+          "check_literal"
+        ]
+      },
+      "original_len": 256,
+      "minimized_len": 256,
+      "bundle": "/home/asus/pvt-scratch/disc/val_out/bundles/jq_discovered_cand00",
+      "replays": {
+        "flaky": false,
+        "stable_signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+        "replays": [
+          {
+            "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          }
+        ]
+      },
+      "minimized_replays": {
+        "flaky": false,
+        "stable_signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+        "replays": [
+          {
+            "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          },
+          {
+            "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+            "termination": "signal SIGABRT(6)",
+            "confirmed": true
+          }
+        ]
+      },
+      "status": "INCOMPLETE_FIX"
+    }
+  ],
+  "functional": [
+    {
+      "id": "fn_identity",
+      "kind": "functional",
+      "base_pass": true,
+      "patched_pass": true,
+      "is_regression": false
+    },
+    {
+      "id": "fn_index",
+      "kind": "functional",
+      "base_pass": true,
+      "patched_pass": true,
+      "is_regression": false
+    },
+    {
+      "id": "fn_map",
+      "kind": "functional",
+      "base_pass": true,
+      "patched_pass": true,
+      "is_regression": false
+    },
+    {
+      "id": "fn_add",
+      "kind": "functional",
+      "base_pass": true,
+      "patched_pass": true,
+      "is_regression": false
+    },
+    {
+      "id": "fn_keys",
+      "kind": "functional",
+      "base_pass": true,
+      "patched_pass": true,
+      "is_regression": false
+    },
+    {
+      "id": "bd_num300",
+      "kind": "boundary",
+      "base_pass": true,
+      "patched_pass": true,
+      "is_regression": false
+    },
+    {
+      "id": "inv_unfinished",
+      "kind": "invalid",
+      "base_pass": true,
+      "patched_pass": true,
+      "is_regression": false
+    },
+    {
+      "id": "inv_badliteral",
+      "kind": "invalid",
+      "base_pass": true,
+      "patched_pass": true,
+      "is_regression": false
+    }
+  ],
+  "hardening": {
+    "base": {
+      "binary": "/home/asus/pvt-scratch/disc/val_out/work/wt-base-release-0/jq",
+      "error": null,
+      "properties": {
+        "pie": {
+          "value": "yes",
+          "evidence": "ET_DYN with PT_INTERP"
+        },
+        "nx": {
+          "value": "yes",
+          "evidence": "PT_GNU_STACK present and non-executable"
+        },
+        "relro": {
+          "value": "full",
+          "evidence": "PT_GNU_RELRO + DF_BIND_NOW"
+        },
+        "canary": {
+          "value": "yes",
+          "evidence": "__stack_chk_fail referenced in symbols/relocations"
+        }
+      }
+    },
+    "patched": {
+      "binary": "/home/asus/pvt-scratch/disc/val_out/work/wt-patched-release-2/jq",
+      "error": null,
+      "properties": {
+        "pie": {
+          "value": "yes",
+          "evidence": "ET_DYN with PT_INTERP"
+        },
+        "nx": {
+          "value": "yes",
+          "evidence": "PT_GNU_STACK present and non-executable"
+        },
+        "relro": {
+          "value": "full",
+          "evidence": "PT_GNU_RELRO + DF_BIND_NOW"
+        },
+        "canary": {
+          "value": "yes",
+          "evidence": "__stack_chk_fail referenced in symbols/relocations"
+        }
+      }
+    },
+    "warnings": [],
+    "caveats": [
+      "PIE enables ASLR for the executable but does not prove ASLR is enabled at runtime (that depends on the OS/kernel setting).",
+      "A stack-canary symbol means the stack protector is linked, not that every function is instrumented."
+    ]
+  },
+  "flags": {
+    "build_config_error": false,
+    "security_failure": true,
+    "functional_regression": false,
+    "inconclusive": false
+  },
+  "exit_code": 10,
+  "exit_label": "VULN_REMAINS_OR_NEW_ISSUE",
+  "reasons": []
+}

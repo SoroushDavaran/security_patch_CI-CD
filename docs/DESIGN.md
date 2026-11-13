@@ -106,6 +106,32 @@ CI, the container. Sanitized runs get a longer timeout by a fixed factor. Saniti
 Docker image with `--network none`, a non-root user and memory/pids limits; without Docker the
 process-group + rlimit isolation still applies (documented degradation).
 
+## Discovery (`pvt discover`, advisory)
+
+`discover.py` proposes candidate triggering inputs; it is an **aid, not a verdict**. Plainly:
+**discovery is advisory, the verdict is still execution-based and deterministic, and the
+group-authored tests in `targets/<name>/tests/security` remain the primary required source.**
+
+- It is a separate command and module. `pvt validate` ignores it unless the user passes
+  `--with-discovered DIR`, and even then each candidate runs through the **same** pipeline
+  (classifier, confirmed-error rule, 3 replays) as any security input — finding a crash in discover
+  never sets an exit code on its own.
+- Deterministic and bounded: a fixed `--seed` and a run `--budget` (count of `run_once` executions).
+  It reuses the existing sandbox, limits, classifier and minimizer — no second execution path.
+- Method: (1) read the diff for a plain-language hypothesis + numeric constants (rule-based);
+  (2) generate boundary-value seeds around those constants from the target's own non-security inputs;
+  (3) drive a standard fuzzer if one is available offline, else fall back to the boundary seeds
+  (reported honestly — no bespoke mutation engine); (4) keep a candidate only if the classifier
+  confirms a memory-safety error on the base build over 3 replays, deduplicated by signature and
+  preferring stacks through a changed function; (5) run each kept candidate on the patched build and
+  record whether it still errors. Outputs: `hypothesis.md`, `discovered.json`, and the candidate
+  inputs (original + minimized) under `--out/candidates/`.
+- Optional `--llm` (off by default): if `DEEPSEEK_API_KEY` is set, the diff hunks and input-format
+  description are sent for a short natural-language hypothesis and a few candidate descriptions; each
+  is materialized to a concrete input and kept only if execution confirms it. The LLM never sets a
+  status, relation or exit code; credentials come from the environment only; no key / no network
+  degrades to "LLM unavailable" with no effect. Everything works with no key and no network.
+
 ## Report
 
 The JSON holds everything regardless of the exit code; the Markdown leads with the verdict and

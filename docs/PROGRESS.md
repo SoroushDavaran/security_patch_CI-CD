@@ -103,3 +103,25 @@ unit · integration (C fixtures) · e2e (targets × versions, exit codes).
 ## Blockers / notes
 - None. Docker available; isolation layer will support a no-Docker fallback (documented) for
   dev speed, but CI/evidence runs use the image.
+
+---
+
+## Follow-up (docs/04_NEXT_PROMPT.md)
+
+### Part 1 — walkthrough — DONE
+`docs/HOW_IT_WORKS.md` written from real runs; linked from README. 58 tests still pass. (commit be33aa0)
+
+### Part 2 — `pvt discover` (advisory) — DONE (verified)
+- `src/pvt/discover.py` + `pvt discover` command; `pvt validate --with-discovered DIR` opt-in.
+- Rule-based patch hypothesis (changed functions + constants), boundary-value seeds around constants
+  from the target's non-security inputs, standard-fuzzer probe with honest fallback, keep only
+  classifier-confirmed (3 replays), differential base-vs-patched check, minimized candidates.
+- Optional `--llm` (DeepSeek), off by default; works with no key/network.
+- Verified: on jq, discover confirms a 256-byte input through `check_literal`; `validate
+  --with-discovered` reproduces `heap-buffer-overflow@check_literal@jv_parse.c` → exit 10.
+  Evidence: `docs/evidence/discover/`.
+- Advisory only: never sets a verdict; group-authored tests remain primary. Stated in DESIGN.
+- Tests: `tests/unit/test_discover.py` (8) + `tests/e2e/test_discover.py` (slow). Full suite now 67
+  unit+integration passing; existing e2e scenarios (plain validate) unchanged (7 passed).
+
+### Part 3 — local web UI — pending

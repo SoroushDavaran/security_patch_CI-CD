@@ -79,6 +79,24 @@ PYTHONPATH=src python3 -m pvt validate --target targets/jq/target.yaml \
     --repo work/jq --base base --patch some_unseen.patch --out out/unseen
 ```
 
+### Discovering candidate inputs (advisory)
+
+`pvt discover` proposes triggering inputs by reasoning from the diff and boundary-testing the base
+build. It is **advisory**: it never sets a verdict. Candidates reach a verdict only when you run them
+through `validate`.
+
+```sh
+PYTHONPATH=src python3 -m pvt discover --target targets/jq/target.yaml \
+    --repo work/jq --base base --patched incomplete --out out/jq_discover --budget 150 --seed 0
+# then, optionally, feed them into the real pipeline:
+PYTHONPATH=src python3 -m pvt validate --target targets/jq/target.yaml --repo work/jq \
+    --base base --patched incomplete --out out/jq_val --with-discovered out/jq_discover
+```
+
+Deterministic (`--seed`, `--budget` = run count). Optional `--llm` uses `DEEPSEEK_API_KEY` for a
+hypothesis only; everything works with no key and no network. Group-authored security tests remain the
+primary required source. See `docs/DESIGN.md §Discovery`.
+
 ### Replaying a reproducer
 
 ```sh

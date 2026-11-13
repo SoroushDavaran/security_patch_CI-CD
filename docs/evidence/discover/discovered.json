@@ -1,0 +1,37 @@
+{
+  "hypothesis": {
+    "text": "patch changes function(s): check_literal; touches numeric constant(s): 256; adjusts a size/length comparison",
+    "changed_functions": [
+      "check_literal"
+    ],
+    "constants": [
+      256
+    ]
+  },
+  "fuzzer": null,
+  "fuzzer_note": "no standard fuzzer (AFL++/libFuzzer) available offline; falling back to patch-directed boundary seeds only (no bespoke mutation engine).",
+  "llm_used": false,
+  "budget_used": 150,
+  "delivery": "stdin",
+  "args": [
+    "-c",
+    "."
+  ],
+  "advisory": true,
+  "note": "Candidates are advisory. The security verdict comes only from `pvt validate` run on these inputs; group-authored tests remain the primary required source.",
+  "candidates": [
+    {
+      "id": "cand00",
+      "origin": "fill:0x32x256@const256",
+      "length": 256,
+      "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+      "error_type": "heap-buffer-overflow",
+      "confirmed": true,
+      "flaky": false,
+      "through_changed_func": true,
+      "base_outcome": "signal SIGABRT(6)",
+      "patched_outcome": "clean",
+      "minimized_len": 256
+    }
+  ]
+}

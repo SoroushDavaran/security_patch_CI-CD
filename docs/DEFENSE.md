@@ -18,6 +18,7 @@ purpose so such changes are quick.
 | `repro.py` | Bundles + corpus | 3 replays decide flaky/stable; corpus keyed by signature with dedup |
 | `hardening.py` | NX/PIE/RELRO/canary | pyelftools on the release build; weakening comparison; R19 caveats |
 | `report.py` | JSON + Markdown | JSON keeps everything; Markdown leads with verdict/reason |
+| `discover.py` | Advisory candidate-input finding | hypothesis from the diff; boundary seeds around constants; keep only classifier-confirmed; never sets a verdict |
 | `cli.py` | Orchestration | builds, runs, classifies, correlates, minimizes, grows corpus, verdict; any exception → exit 30 |
 
 ## Analyzing a finding (worked example)

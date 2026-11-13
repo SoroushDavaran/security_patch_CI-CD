@@ -117,6 +117,11 @@ def cmd_validate(args) -> int:
     for ce in load_corpus(regression_root, cfg.name):
         specs.append(InputSpec(f"corpus:{ce.id}", ce.delivery, ce.args, ce.input_bytes,
                                "corpus", ce.signature))
+    # Optional: advisory inputs from `pvt discover` (only when the user opts in). They run through the
+    # exact same pipeline as any other security input; nothing about discover bypasses the verdict.
+    if getattr(args, "with_discovered", None):
+        for dspec in _load_discovered(Path(args.with_discovered)):
+            specs.append(dspec)
 
     base_findings: list[Finding] = []
     patched_findings: list[Finding] = []
@@ -286,6 +291,25 @@ def _safe(s: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]", "_", s)
 
 
+def _load_discovered(ddir: Path) -> list[InputSpec]:
+    """Load advisory candidate inputs produced by `pvt discover` (its --out directory)."""
+    specs: list[InputSpec] = []
+    meta = ddir / "discovered.json"
+    delivery, cargs = "stdin", []
+    if meta.is_file():
+        d = __import__("json").loads(meta.read_text())
+        delivery = d.get("delivery", "stdin")
+        cargs = d.get("args", [])
+    cdir = ddir / "candidates"
+    if cdir.is_dir():
+        for p in sorted(cdir.glob("cand*.bin")):
+            if p.name.endswith(".min.bin"):
+                continue
+            specs.append(InputSpec(f"discovered:{p.stem}", delivery, cargs,
+                                   p.read_bytes(), "discovered"))
+    return specs
+
+
 def _build_meta(vb) -> dict:
     return {
         "commit": vb.commit, "patch_sha256": vb.patch_sha256,
@@ -333,6 +357,57 @@ def cmd_replay(args) -> int:
     return 0 if ok else 1
 
 
+def cmd_discover(args) -> int:
+    from . import discover as discover_mod
+    out_dir = Path(args.out).resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    cfg = load_target(args.target)
+    builder = Builder(Path(args.repo), args.base, out_dir / "work")
+    try:
+        base_commit, _ = builder.resolve_commit(rev=args.base)
+        if args.patch:
+            patched_commit, _ = builder.resolve_commit(patch_file=args.patch)
+        else:
+            patched_commit, _ = builder.resolve_commit(rev=args.patched)
+        base_bin = builder.build("base", base_commit, "sanitized", cfg)
+        patched_bin = builder.build("patched", patched_commit, "sanitized", cfg)
+    except (BuildError, RunError) as e:
+        builder.cleanup()
+        print(f"[pvt discover] build error: {e}", file=sys.stderr)
+        return EXIT_BUILD_CONFIG
+    try:
+        diff_text = _diff_text(builder, base_commit, patched_commit)
+    except BuildError:
+        diff_text = ""
+
+    # Seeds: the target's own non-security inputs (valid/boundary/invalid). Delivery/args: the
+    # interface the target's security triggers use (not their contents).
+    seeds = [tc.input_bytes for tc in cfg.oracle_tests() if tc.input_bytes]
+    sec = cfg.security_tests()[0]
+    input_desc = f"delivery={sec.delivery}; args={sec.args}"
+
+    res = discover_mod.discover(
+        base_sanitized=base_bin.path, patched_sanitized=patched_bin.path,
+        diff_text=diff_text, source_root=patched_bin.worktree, seeds=seeds,
+        delivery=sec.delivery, args=sec.args, limits=cfg.limits, out_dir=out_dir,
+        budget=args.budget, seed=args.seed, use_llm=args.llm, input_desc=input_desc)
+    builder.cleanup()
+
+    print(f"[pvt discover] hypothesis: {res.hypothesis.text}")
+    print(f"[pvt discover] fuzzer: {res.fuzzer or 'none'} ({res.fuzzer_note})")
+    print(f"[pvt discover] confirmed candidates: {len(res.candidates)} "
+          f"(budget used {res.budget_used})")
+    for c in res.candidates:
+        print(f"  {c.id}: {c.signature} len={c.length}"
+              + (f"->{c.minimized_len}" if c.minimized_len is not None else "")
+              + f" base={c.base_outcome} patched={c.patched_outcome} "
+              f"through_changed_func={c.through_changed_func}")
+    print(f"[pvt discover] advisory only — see {out_dir/'discovered.json'} and "
+          f"{out_dir/'hypothesis.md'}; promote by copying into the target's tests/security and "
+          f"re-running validate (optionally: validate --with-discovered {out_dir}).")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="pvt", description="Security patch validation & regression testing")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -346,11 +421,26 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--patch", help="patch/diff file applied to base")
     v.add_argument("--out", required=True, help="output directory for the report and bundles")
     v.add_argument("--regression", help="regression corpus root (default: <target>/../regression)")
+    v.add_argument("--with-discovered", dest="with_discovered",
+                   help="also run advisory candidate inputs from a `pvt discover` --out directory")
     v.set_defaults(func=cmd_validate)
 
     r = sub.add_parser("replay", help="replay a reproducer bundle")
     r.add_argument("bundle", help="bundle directory")
     r.set_defaults(func=cmd_replay)
+
+    d = sub.add_parser("discover", help="advisory: propose candidate triggering inputs from the patch")
+    d.add_argument("--target", required=True, help="path to target.yaml")
+    d.add_argument("--repo", required=True, help="git repo containing the versions")
+    d.add_argument("--base", required=True, help="base revision")
+    dg = d.add_mutually_exclusive_group(required=True)
+    dg.add_argument("--patched", help="patched revision")
+    dg.add_argument("--patch", help="patch/diff file applied to base")
+    d.add_argument("--out", required=True, help="output directory for candidates and the hypothesis")
+    d.add_argument("--budget", type=int, default=200, help="max number of runs (default 200)")
+    d.add_argument("--seed", type=int, default=0, help="deterministic seed (default 0)")
+    d.add_argument("--llm", action="store_true", help="use DEEPSEEK_API_KEY for hypothesis help (off by default)")
+    d.set_defaults(func=cmd_discover)
     return p
 
 
