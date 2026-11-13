@@ -135,5 +135,7 @@ scripts/            build_target_repo.sh, run_scenarios.sh
 Dockerfile, Makefile, .github/workflows/pvt.yml
 ```
 
-See `docs/DESIGN.md` for architecture and decision rules, `docs/DEFENSE.md` for a per-module tour and
-small worked changes, and `docs/FINAL_AUDIT.md` for the requirement-by-requirement verification.
+New to the repo? Read `docs/HOW_IT_WORKS.md` first — a ~20-minute plain-language walkthrough with one
+worked example end to end. Then `docs/DESIGN.md` for architecture and decision rules, `docs/DEFENSE.md`
+for a per-module tour and small worked changes, and `docs/FINAL_AUDIT.md` for the
+requirement-by-requirement verification.
