@@ -1,0 +1,23 @@
+{
+  "hypothesis": {
+    "text": "patch changes function(s): __attribute__, emit; touches numeric constant(s): 32; adjusts a size/length comparison",
+    "changed_functions": [
+      "__attribute__",
+      "emit"
+    ],
+    "constants": [
+      32
+    ]
+  },
+  "fuzzer": null,
+  "fuzzer_note": "no standard fuzzer (AFL++/libFuzzer) available offline; falling back to patch-directed boundary seeds only (no bespoke mutation engine).",
+  "llm_used": false,
+  "budget_used": 44,
+  "delivery": "file",
+  "args": [
+    "{INPUT}"
+  ],
+  "advisory": true,
+  "note": "Candidates are advisory. The security verdict comes only from `pvt validate` run on these inputs; group-authored tests remain the primary required source.",
+  "candidates": []
+}

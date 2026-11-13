@@ -76,3 +76,12 @@ Run tests with `PYTHONPATH=src python3 -m pytest …` (or `make test`). Use the 
 - Reproducer bundles: `…/bundles/<target>_<test>/` (input, minimized, binary, manifest, replay.sh).
 - Regression corpus: `regression/<target>/<id>/` (minimized input + expectations).
 - Manual pre-tool evidence and ASan reports: `docs/evidence/`.
+
+## Local web UI (`ui/`, developer aid — not graded)
+A standard-library HTTP server (`ui/server.py`) plus a no-build single-page frontend
+(`ui/static/`). It only calls the existing CLI (`validate`/`replay`/`discover`) and reads their JSON;
+`src/pvt/` never imports from `ui/`, the UI never changes a verdict, it binds to 127.0.0.1 only, uses
+no shell, and refuses paths escaping the repo or `ui/data/`. Features: project/version browser, run
+with a live log, patch detail (findings, functional, hardening, exit-code explanation, diff), compare,
+notes, and an Explore panel (labeled "does not affect verdicts") that routes pasted inputs through the
+normal `validate --with-discovered` path. Start: `make ui`. Tests: `tests/ui/test_server.py`.

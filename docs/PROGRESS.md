@@ -125,3 +125,14 @@ unit · integration (C fixtures) · e2e (targets × versions, exit codes).
   unit+integration passing; existing e2e scenarios (plain validate) unchanged (7 passed).
 
 ### Part 3 — local web UI — pending
+
+### Part 3 — local web UI — DONE (verified)
+- `ui/server.py` (standard-library HTTP + job runner) + `ui/static/{index.html,styles.css,app.js}`
+  (no build, offline, sky→mint palette, light/dark, exit/status badges, keyboard nav).
+- Only calls the existing CLI and reads JSON; `src/pvt` has no `ui` imports; localhost-only; no shell;
+  path-escape rejected; state under `ui/data/` (gitignored). `make ui` start command; `ui/README.md`.
+- Verified live: started the server, loaded the two projects, ran a real validation (recsum
+  incomplete → exit 10, 2 findings, hardening canary=yes) and a discover from the UI backend, saved a
+  note, and confirmed HTTP path-escape is rejected (400). Evidence: `docs/evidence/ui/`.
+- Tests: `tests/ui/test_server.py` (path-escape, project listing/sorting, report parsing, notes, and
+  a slow job running recsum through the real CLI). Full suite 71 passing (not-slow); original 58 intact.

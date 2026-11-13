@@ -10,7 +10,7 @@ VPY        = $(PVT_PY)
 PYTHONPATH_SRC = PYTHONPATH=$(CURDIR)/src
 IMAGE     ?= pvt:latest
 
-.PHONY: help venv test unit integration e2e scenarios docker-build docker-test clean
+.PHONY: help venv test unit integration e2e scenarios docker-build docker-test clean ui
 
 help:
 	@echo "Targets:"
@@ -41,6 +41,10 @@ e2e:
 
 scenarios:
 	PVT_PYTHON=$(VPY) bash scripts/run_scenarios.sh
+
+# Local debugging web UI (developer aid; localhost only). Open http://127.0.0.1:8765
+ui:
+	PVT_PYTHON=$(VPY) $(PYTHONPATH_SRC) $(VPY) ui/server.py --port 8765
 
 docker-build:
 	docker build -t $(IMAGE) .

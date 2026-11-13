@@ -32,3 +32,5 @@ work/
 # Ignore hidden files and directories
 .*
 !/.gitignore
+# UI local state (runs, candidates, notes)
+ui/data/

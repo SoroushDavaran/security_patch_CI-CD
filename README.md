@@ -153,6 +153,19 @@ scripts/            build_target_repo.sh, run_scenarios.sh
 Dockerfile, Makefile, .github/workflows/pvt.yml
 ```
 
+### Local web UI (developer aid)
+
+A localhost viewer/workbench to browse targets, run `validate`/`discover`, read findings, hardening
+and the exit-code explanation, compare runs, keep notes, and try inputs in an Explore panel:
+
+```sh
+make ui        # http://127.0.0.1:8765
+```
+
+It only calls the existing CLI and reads its JSON; it never changes a verdict. See `ui/README.md`.
+
+---
+
 New to the repo? Read `docs/HOW_IT_WORKS.md` first — a ~20-minute plain-language walkthrough with one
 worked example end to end. Then `docs/DESIGN.md` for architecture and decision rules, `docs/DEFENSE.md`
 for a per-module tour and small worked changes, and `docs/FINAL_AUDIT.md` for the

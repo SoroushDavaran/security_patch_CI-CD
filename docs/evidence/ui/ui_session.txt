@@ -1,0 +1,10 @@
+UI live session (server on 127.0.0.1:8799)
+
+GET / -> 2940 bytes, has <title>: True
+projects: jq(4v), recsum(4v)
+validate job status=done exit=10 result=runs/da1792611856/out
+  report exit_code=10 (VULN_REMAINS_OR_NEW_ISSUE); findings=2; statuses=['INCOMPLETE_FIX', 'INCOMPLETE_FIX']
+  hardening base canary=yes
+discover job status=done; hypothesis=patch changes function(s): __attribute__, emit; touches numeric constant(s): 32; adjusts a size/length comparison; confirmed_candidates=0; advisory=True
+notes saved: 1 (last: 'city field still overflows on patched')
+path-escape over HTTP rejected: HTTP 400

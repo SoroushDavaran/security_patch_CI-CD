@@ -1,0 +1,84 @@
+:root {
+  --bg: #f3f8fb; --panel: #ffffff; --ink: #0f2733; --muted: #5a7384;
+  --line: #d9e6ee; --sky: #38bdf8; --mint: #34d399; --accent: #0ea5b7;
+  --shadow: 0 1px 3px rgba(16,40,51,.08), 0 6px 18px rgba(16,40,51,.06);
+  --radius: 12px;
+}
+:root[data-theme="dark"] {
+  --bg: #0b1620; --panel: #11212d; --ink: #e6f1f7; --muted: #8fa9b8;
+  --line: #1e3340; --sky: #38bdf8; --mint: #34d399; --accent: #22d3ee;
+  --shadow: 0 1px 3px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b1620; --panel: #11212d; --ink: #e6f1f7; --muted: #8fa9b8;
+    --line: #1e3340; --accent: #22d3ee;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+}
+header {
+  display: flex; align-items: center; gap: 16px; padding: 14px 20px;
+  background: linear-gradient(90deg, var(--sky), var(--mint));
+  color: #04232c; position: sticky; top: 0; z-index: 10;
+}
+header h1 { font-size: 18px; margin: 0; font-weight: 700; letter-spacing: .3px; }
+header .sub { font-size: 12px; opacity: .8; }
+header nav { margin-left: auto; display: flex; gap: 6px; }
+nav button, .theme-btn {
+  border: 0; background: rgba(255,255,255,.3); color: #04232c; cursor: pointer;
+  padding: 7px 13px; border-radius: 999px; font-weight: 600; font-size: 13px;
+}
+nav button.active { background: #04232c; color: #eafaf6; }
+main { max-width: 1120px; margin: 20px auto; padding: 0 16px; }
+.view { display: none; }
+.view.active { display: block; }
+.card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 16px; margin-bottom: 14px;
+}
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+h2 { font-size: 16px; margin: 2px 0 12px; }
+h3 { font-size: 14px; margin: 16px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+.muted { color: var(--muted); font-size: 13px; }
+button.act {
+  border: 1px solid var(--accent); background: transparent; color: var(--accent);
+  border-radius: 8px; padding: 6px 12px; cursor: pointer; font-weight: 600; font-size: 13px;
+}
+button.act:hover { background: var(--accent); color: #04232c; }
+button.primary { background: var(--accent); color: #04232c; }
+.badge {
+  display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px;
+  font-weight: 700; color: #04232c;
+}
+.exit-0  { background: #86efac; } .exit-10 { background: #fca5a5; }
+.exit-20 { background: #fdba74; } .exit-30 { background: #cbd5e1; }
+.exit-40 { background: #fde68a; } .exit-unknown { background: #e2e8f0; }
+.st-FIXED { background:#86efac;} .st-INCOMPLETE_FIX{background:#fca5a5;}
+.st-NEW_ISSUE{background:#f9a8d4;} .st-FUNCTIONAL_REGRESSION{background:#fdba74;}
+.st-INCONCLUSIVE{background:#fde68a;}
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+pre.log {
+  background: #04232c; color: #c8f5ea; padding: 12px; border-radius: 8px; max-height: 320px;
+  overflow: auto; font-size: 12px; white-space: pre-wrap;
+}
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+select, input, textarea {
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line);
+  border-radius: 8px; padding: 7px 9px; font: inherit;
+}
+textarea { width: 100%; min-height: 90px; font-family: ui-monospace, monospace; }
+.diff .add { color: var(--mint); } .diff .del { color: #f87171; } .diff .fn { color: var(--sky); }
+.kv { display: grid; grid-template-columns: 160px 1fr; gap: 4px 12px; font-size: 13px; }
+.flag-on { color: #f87171; font-weight: 700; } .flag-off { color: var(--muted); }
+.note { animation: none; }
+@media (max-width: 640px) {
+  .kv { grid-template-columns: 1fr; }
+  header { flex-wrap: wrap; }
+}

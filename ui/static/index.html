@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pvt — patch validation workbench</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>pvt workbench</h1>
+    <div class="sub">viewer &amp; debugger — does not change any verdict</div>
+  </div>
+  <nav>
+    <button data-view="projects" class="active">Projects</button>
+    <button data-view="compare">Compare</button>
+    <button data-view="notes">Notes</button>
+    <button data-view="explore">Explore</button>
+    <button class="theme-btn" id="themeBtn" title="Toggle theme">◐</button>
+  </nav>
+</header>
+
+<main>
+  <section id="projects" class="view active">
+    <div class="card">
+      <h2>Projects</h2>
+      <div class="muted">Discovered from <code>targets/</code>. Pick a version to run or inspect.</div>
+      <div id="projectGrid" class="grid" style="margin-top:12px"></div>
+    </div>
+    <div id="detail"></div>
+    <div class="card" id="logCard" style="display:none">
+      <h3>Run log</h3>
+      <pre class="log" id="log"></pre>
+    </div>
+  </section>
+
+  <section id="compare" class="view">
+    <div class="card">
+      <h2>Compare two runs</h2>
+      <div class="row">
+        <select id="cmpA"></select><span>vs</span><select id="cmpB"></select>
+        <button class="act primary" id="cmpBtn">Compare</button>
+      </div>
+      <div id="cmpOut" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <section id="notes" class="view">
+    <div class="card">
+      <h2>Notes</h2>
+      <div class="row">
+        <input id="noteRef" placeholder="reference (e.g. jq/incomplete finding)" style="flex:1">
+      </div>
+      <textarea id="noteText" placeholder="a comment on a patch, finding or diff line…"></textarea>
+      <div class="row"><button class="act primary" id="noteSave">Save note</button>
+        <button class="act" id="noteExport">Export Markdown</button></div>
+      <div id="noteList" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <section id="explore" class="view">
+    <div class="card">
+      <h2>Explore <span class="badge exit-unknown">does not affect verdicts</span></h2>
+      <div class="muted">Run a pasted input through the real pipeline (via <code>validate
+        --with-discovered</code>) and see its classification on base and patched.</div>
+      <div class="row" style="margin-top:10px">
+        <select id="expProject"></select>
+        <select id="expPatched"></select>
+      </div>
+      <textarea id="expInput" placeholder="paste input bytes (text)…"></textarea>
+      <div class="row">
+        <button class="act primary" id="expRun">Run input</button>
+        <button class="act" id="expDiscover">Discover inputs from the patch</button>
+      </div>
+      <div id="expOut" style="margin-top:12px"></div>
+    </div>
+  </section>
+</main>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
