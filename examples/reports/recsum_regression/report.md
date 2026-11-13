@@ -6,8 +6,8 @@ Flags raised: functional_regression. Exit-code priority is 30 > 10 > 20 > 40 > 0
 
 ## Versions
 - repo: `/home/asus/pvt-scratch/work/recsum`
-- base: `base` → commit `f72baf7aec97`
-- patched: `regression` → commit `224112ec68f9`
+- base: `base` → commit `e13bc17c2176`
+- patched: `regression` → commit `53ea596eb46d`
 
 ## Findings
 - **FIXED** — `stack-buffer-overflow@copy_field@recsum.c` (type stack-buffer-overflow, via asan, input sec_name100)

@@ -6,8 +6,8 @@ Flags raised: none. Exit-code priority is 30 > 10 > 20 > 40 > 0.
 
 ## Versions
 - repo: `/home/asus/pvt-scratch/work/jq`
-- base: `base` → commit `8786168c8fe4`
-- patched: `correct` → commit `9bf5a3a904e2`
+- base: `base` → commit `47207a902acb`
+- patched: `correct` → commit `529a09d69e68`
 
 ## Findings
 - **FIXED** — `heap-buffer-overflow@check_literal@jv_parse.c` (type heap-buffer-overflow, via asan, input sec_orig_256)

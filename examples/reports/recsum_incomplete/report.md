@@ -6,8 +6,8 @@ Flags raised: security_failure. Exit-code priority is 30 > 10 > 20 > 40 > 0.
 
 ## Versions
 - repo: `/home/asus/pvt-scratch/work/recsum`
-- base: `base` → commit `f72baf7aec97`
-- patched: `incomplete` → commit `5f48bc6068d4`
+- base: `base` → commit `e13bc17c2176`
+- patched: `incomplete` → commit `4ab7aaeaedcd`
 
 ## Findings
 - **INCOMPLETE_FIX** — `stack-buffer-overflow@copy_field@recsum.c` (type stack-buffer-overflow, via asan, input sec_name100)

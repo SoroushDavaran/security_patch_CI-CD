@@ -6,8 +6,8 @@ Flags raised: security_failure. Exit-code priority is 30 > 10 > 20 > 40 > 0.
 
 ## Versions
 - repo: `/home/asus/pvt-scratch/work/jq`
-- base: `base` → commit `8786168c8fe4`
-- patched: `incomplete` → commit `99aa5ee26629`
+- base: `base` → commit `47207a902acb`
+- patched: `incomplete` → commit `1be078326600`
 
 ## Findings
 - **INCOMPLETE_FIX** — `heap-buffer-overflow@check_literal@jv_parse.c` (type heap-buffer-overflow, via asan, input sec_orig_256)

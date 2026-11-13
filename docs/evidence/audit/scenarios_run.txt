@@ -1,0 +1,10 @@
+===== make scenarios =====
+PASS  jq base->correct : exit 0
+PASS  jq base->incomplete : exit 10
+PASS  jq base->regression : exit 20
+PASS  recsum base->correct : exit 0
+PASS  recsum base->incomplete : exit 10
+PASS  recsum base->regression : exit 20
+PASS  recsum corpus pickup on re-run
+scenarios complete (fail=0); reports in /mnt/d/SUT Bin/Sec/pvt-project/examples/reports, corpus in /mnt/d/SUT Bin/Sec/pvt-project/regression
+SCENARIOS_RC=0

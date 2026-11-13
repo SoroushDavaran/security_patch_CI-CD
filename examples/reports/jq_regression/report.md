@@ -6,8 +6,8 @@ Flags raised: functional_regression. Exit-code priority is 30 > 10 > 20 > 40 > 0
 
 ## Versions
 - repo: `/home/asus/pvt-scratch/work/jq`
-- base: `base` → commit `8786168c8fe4`
-- patched: `regression` → commit `4dbd8031b255`
+- base: `base` → commit `47207a902acb`
+- patched: `regression` → commit `40db8ec9425d`
 
 ## Findings
 - **FIXED** — `heap-buffer-overflow@check_literal@jv_parse.c` (type heap-buffer-overflow, via asan, input sec_orig_256)

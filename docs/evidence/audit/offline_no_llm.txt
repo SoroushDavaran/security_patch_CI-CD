@@ -1,0 +1,5 @@
+DEEPSEEK_API_KEY set? -> <unset>
+All make test / full suite / scenarios / unseen above ran with the key unset.
+The validation path makes no network calls; the only network path is discover --llm (off by default),
+which degrades to 'LLM unavailable' with no key. CI runs the whole thing with docker --network none.
+python: Python 3.14.4

@@ -1,0 +1,7 @@
+===== run_unseen.sh =====
+OK  comment_only -> exit 10 (expected 10)
+OK  caller_fix -> exit 0 (expected 0) ["relation": "linked"]
+OK  new_issue -> exit 10 (expected 10) [NEW_ISSUE present]
+OK  build_break -> exit 30 (expected 30)
+OK  harden_weaken -> exit 0 (expected 0) [hardening warning present]
+UNSEEN_RC=0

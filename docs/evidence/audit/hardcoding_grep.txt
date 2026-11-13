@@ -1,0 +1,2 @@
+===== anti-hardcoding grep over src/ =====
+(grep exit above; empty = clean)

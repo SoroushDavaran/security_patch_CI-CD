@@ -6,8 +6,8 @@
     "base_rev": "base",
     "patched_rev": "correct",
     "patch_file": null,
-    "base_commit": "6a66b8f5976ee2ea486dc73498d7ed4e7b2eb52e",
-    "patched_commit": "b8e22b760e7a2c4994345de9c137b2712b78ce01",
+    "base_commit": "e740571f239ee90365642eaf6a9245b6a484bbe5",
+    "patched_commit": "74cf973c08a58efb72d77845b5c0c3456be2cf5a",
     "patch_sha256": null
   },
   "environment": {
@@ -16,7 +16,7 @@
   },
   "builds": {
     "base": {
-      "commit": "6a66b8f5976ee2ea486dc73498d7ed4e7b2eb52e",
+      "commit": "e740571f239ee90365642eaf6a9245b6a484bbe5",
       "patch_sha256": null,
       "binaries": {
         "release": {
@@ -44,7 +44,7 @@
       }
     },
     "patched": {
-      "commit": "b8e22b760e7a2c4994345de9c137b2712b78ce01",
+      "commit": "74cf973c08a58efb72d77845b5c0c3456be2cf5a",
       "patch_sha256": null,
       "binaries": {
         "release": {

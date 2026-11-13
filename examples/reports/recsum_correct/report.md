@@ -6,8 +6,8 @@ Flags raised: none. Exit-code priority is 30 > 10 > 20 > 40 > 0.
 
 ## Versions
 - repo: `/home/asus/pvt-scratch/work/recsum`
-- base: `base` → commit `f72baf7aec97`
-- patched: `correct` → commit `3df56c44c444`
+- base: `base` → commit `e13bc17c2176`
+- patched: `correct` → commit `170b99c1a30c`
 
 ## Findings
 - **FIXED** — `stack-buffer-overflow@copy_field@recsum.c` (type stack-buffer-overflow, via asan, input sec_name100)

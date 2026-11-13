@@ -1,0 +1,4 @@
+===== make test =====
+PYTHONPATH="/mnt/d/SUT Bin/Sec/pvt-project/src" /home/asus/.venvs/pvt/bin/python -m pytest tests/unit tests/integration -q
+...................................................................      [100%]
+67 passed in 11.10s
