@@ -1,219 +1,349 @@
 "use strict";
 const $ = (s, r = document) => r.querySelector(s);
-const el = (t, cls, html) => { const e = document.createElement(t); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
 const esc = s => String(s == null ? "" : s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
-async function api(path, opts) { const r = await fetch(path, opts); if (!r.ok) { let m = r.statusText; try { m = (await r.json()).error || m; } catch (e) {} throw new Error(m); } return r.json(); }
+async function api(p, o) { const r = await fetch(p, o); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.statusText); return j; }
+async function apiText(p) { const r = await fetch(p); return r.text(); }
+function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2200); }
+const ago = ts => { if (!ts) return ""; const s = Math.max(1, (Date.now() / 1000 - ts)); if (s < 60) return Math.floor(s) + "s ago"; if (s < 3600) return Math.floor(s / 60) + "m ago"; return new Date(ts * 1000).toLocaleString(); };
+
+const TAGS = { 0: ["pass", "PASS / fixed"], 10: ["vuln", "vuln remains / new issue"], 20: ["reg", "functional regression"], 30: ["build", "build/config error"], 40: ["incon", "inconclusive"] };
+function tagInfo(exit) { return exit == null ? ["notrun", "not run"] : (TAGS[exit] || ["incon", "exit " + exit]); }
+function tagHTML(exit) { const [c, l] = tagInfo(exit); return `<span class="tag ${c}">${l}</span>`; }
 
 let PROJECTS = [];
-const RUNS = [];           // {dir, label}
-
-function exitBadge(code) { const c = (code === 0 || code) ? code : "unknown"; return `<span class="badge exit-${["0","10","20","30","40"].includes(String(c))?c:"unknown"}">exit ${c}</span>`; }
-function statusBadge(s) { return `<span class="badge st-${esc(s)}">${esc(s)}</span>`; }
-
-// ---------- views / nav ----------
-function showView(name) {
-  document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === name));
-  document.querySelectorAll("nav button[data-view]").forEach(b => b.classList.toggle("active", b.dataset.view === name));
-}
-document.querySelectorAll("nav button[data-view]").forEach(b => b.onclick = () => showView(b.dataset.view));
-document.addEventListener("keydown", e => {
-  if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
-  const map = { "1": "projects", "2": "compare", "3": "notes", "4": "explore" };
-  if (map[e.key]) showView(map[e.key]);
-});
+const RUNS = [];      // completed validate runs this session: {dir,label}
 
 // ---------- theme ----------
-const themeBtn = $("#themeBtn");
-function setTheme(t) { if (t) document.documentElement.setAttribute("data-theme", t); try { localStorage.setItem("pvt-theme", t); } catch (e) {} }
-themeBtn.onclick = () => { const cur = document.documentElement.getAttribute("data-theme"); setTheme(cur === "dark" ? "light" : "dark"); };
+function setTheme(t) { document.documentElement.setAttribute("data-theme", t); try { localStorage.setItem("pvt-theme", t); } catch (e) {} }
+$("#btnTheme").onclick = () => setTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
 try { const t = localStorage.getItem("pvt-theme"); if (t) setTheme(t); } catch (e) {}
+
+// ---------- overlays ----------
+function openOverlay(id) { $(id).classList.add("open"); }
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest(".overlay").classList.remove("open"));
+document.querySelectorAll(".overlay").forEach(o => o.onclick = e => { if (e.target === o) o.classList.remove("open"); });
+$("#btnCompare").onclick = () => { refreshCmp(); openOverlay("#compareOverlay"); };
+$("#btnNotes").onclick = () => { loadNotes(); openOverlay("#notesOverlay"); };
+$("#btnAddProject").onclick = () => openOverlay("#addProjectOverlay");
 
 // ---------- projects ----------
 async function loadProjects() {
-  const data = await api("/api/projects");
-  PROJECTS = data.projects;
-  const grid = $("#projectGrid"); grid.innerHTML = "";
-  PROJECTS.forEach(p => {
-    const c = el("div", "card");
-    c.innerHTML = `<b>${esc(p.name)}</b><div class="muted">${p.versions.length} versions · ${esc(p.dir)}</div>`;
-    c.style.cursor = "pointer";
-    c.onclick = () => renderVersions(p);
-    grid.appendChild(c);
-  });
-  fillSelect($("#expProject"), PROJECTS.map(p => [p.dir, p.name]));
-  $("#expProject").onchange = syncExpPatched; syncExpPatched();
-  refreshRunSelects();
+  try { PROJECTS = (await api("/api/projects")).projects; } catch (e) { $("#projects").innerHTML = `<p class="flag-on">${esc(e.message)}</p>`; return; }
+  const root = $("#projects"); root.innerHTML = "";
+  PROJECTS.forEach(p => root.appendChild(renderProject(p)));
 }
 
-function renderVersions(p) {
-  const d = $("#detail"); d.innerHTML = "";
+function renderProject(p) {
+  const sec = el("div", "project");
+  sec.appendChild(el("div", "phead", `
+    <span class="caret">▶</span>
+    <div><div class="pname">${esc(p.name)}${p.external ? ' <span class="chip">external</span>' : ''}</div>
+      <div class="pdesc">${esc(p.description)}</div></div>
+    <div class="psum"><span class="chip">${p.summary.n_patches} patches</span>
+      <span class="chip">${p.summary.n_failing} failing</span></div>`));
+  const body = el("div", "pbody");
+  // toolbar
+  const tb = el("div", "toolbar", `<span class="small muted">sort</span>`);
+  const sortSel = el("select", "field", `<option value="name">name</option><option value="status">status</option>`);
+  const filtSel = el("select", "field", `<option value="">all</option><option value="pass">PASS</option><option value="vuln">vuln</option><option value="reg">regression</option><option value="notrun">not run</option>`);
+  tb.append(sortSel, el("span", "small muted", "filter"), filtSel);
+  const addBtn = el("button", "btn ghost", "+ Add patch"); addBtn.style.marginLeft = "auto";
+  addBtn.onclick = () => addPatch(p);
+  tb.appendChild(addBtn);
+  body.appendChild(tb);
+  const list = el("div"); body.appendChild(list);
+  const draw = () => {
+    let patches = p.patches.slice();
+    const f = filtSel.value;
+    if (f) patches = patches.filter(pt => tagInfo(pt.last ? pt.last.exit : null)[0] === f);
+    patches.sort((a, b) => sortSel.value === "status"
+      ? ((a.last ? a.last.exit : 99) - (b.last ? b.last.exit : 99)) || a.label.localeCompare(b.label)
+      : a.label.localeCompare(b.label));
+    list.innerHTML = ""; patches.forEach(pt => list.appendChild(renderCard(p, pt)));
+  };
+  sortSel.onchange = draw; filtSel.onchange = draw; draw();
+  sec.querySelector(".phead").onclick = () => sec.classList.toggle("open");
+  if (p.name === "jq" || p.name === "recsum" || PROJECTS.length <= 2) sec.classList.add("open");
+  sec.appendChild(body);
+  return sec;
+}
+
+function renderCard(project, patch) {
   const card = el("div", "card");
-  card.appendChild(el("h2", null, `${esc(p.name)} — versions`));
-  const grid = el("div", "grid");
-  p.versions.forEach(v => {
-    const patch = p.patches && p.patches[v];
-    const vc = el("div", "card");
-    vc.innerHTML = `<b>${esc(v)}</b><div class="muted">${patch ? esc(patch) : "base (vulnerable)"}</div>`;
-    const row = el("div", "row"); row.style.marginTop = "8px";
-    if (v !== "base") {
-      const bv = el("button", "act primary", "Run validation");
-      bv.onclick = () => runValidate(p, v, bv);
-      const bd = el("button", "act", "Discover");
-      bd.onclick = () => runDiscover(p, v, bd);
-      row.appendChild(bv); row.appendChild(bd);
-    } else { row.appendChild(el("span", "muted", "the reference version")); }
-    vc.appendChild(row); grid.appendChild(vc);
-  });
-  card.appendChild(grid); d.appendChild(card);
+  const last = patch.last;
+  const sub = patch.kind === "builtin" ? (patch.patch_file || "base (reference)") : (patch.patch_path || "added patch");
+  card.appendChild(el("div", "chead", `
+    <div><div class="cname">${esc(patch.label)}</div><div class="small muted">${esc(sub)}</div></div>
+    <div class="cmeta">${tagHTML(last ? last.exit : null)}
+      <span>${last && last.findings != null ? last.findings + " findings" : "—"}</span>
+      <span>${last ? ago(last.ts) : "never run"}</span></div>`));
+  const body = el("div", "cbody");
+  // actions
+  const actions = el("div", "actions");
+  const bRun = mkBtn("Run validation", "solid", "runs pvt validate for this patch", () => runValidate(project, patch, card, body));
+  const bDisc = mkBtn("Discover / fuzz", "", "advisory — proposes inputs; does not change the verdict", () => runDiscover(project, patch, body));
+  const bTest = mkBtn("Test an input", "", "exploration only — run one input on base & patched", () => testInput(project, patch, body));
+  const bDiff = mkBtn("View diff & bugs", "", "see the code change beside the findings", () => viewDiff(project, patch, body));
+  actions.append(bRun, bDisc, bTest, bDiff);
+  body.appendChild(actions);
+  body.appendChild(el("pre", "log", "")); // log panel (hidden until used)
+  body.querySelector(".log").style.display = "none";
+  const blocks = el("div", "blocks"); body.appendChild(blocks);
+  card.appendChild(body);
+  card.querySelector(".chead").onclick = () => {
+    card.classList.toggle("open");
+    if (card.classList.contains("open") && last && last.result_dir && !blocks.dataset.loaded) {
+      blocks.dataset.loaded = "1"; showReport(blocks, last.result_dir, project);
+    }
+  };
+  return card;
 }
+function mkBtn(label, cls, tip, fn) { const b = el("button", "btn " + cls, label); b.title = tip; b.onclick = fn; return b; }
 
-// ---------- jobs ----------
-function startLog() { $("#logCard").style.display = "block"; $("#log").textContent = ""; }
-function appendLog(lines) { $("#log").textContent = lines.join("\n"); $("#log").scrollTop = 1e9; }
-async function pollJob(jobId, onDone) {
+function logPanel(body) { const p = body.querySelector(".log"); p.style.display = "block"; p.textContent = ""; return p; }
+async function pollJob(jid, onLog, onDone) {
   const t = setInterval(async () => {
-    let job; try { job = await api("/api/jobs?id=" + jobId); } catch (e) { return; }
-    appendLog(job.log || []);
-    if (job.status === "done" || job.status === "error") { clearInterval(t); onDone(job); }
-  }, 800);
+    let j; try { j = await api("/api/jobs?id=" + jid); } catch (e) { return; }
+    onLog((j.log || []).join("\n"));
+    if (j.status === "done" || j.status === "error") { clearInterval(t); onDone(j); }
+  }, 700);
 }
-async function runValidate(p, version, btn) {
-  btn.disabled = true; startLog();
+
+function patchRunBody(patch) { return patch.kind === "added" ? { patch_path: patch.patch_path } : { patched: patch.label }; }
+
+async function runValidate(project, patch, card, body) {
+  const log = logPanel(body); const blocks = body.querySelector(".blocks");
   try {
     const { job_id } = await api("/api/run", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target_dir: p.dir, base: "base", patched: version, action: "validate" }) });
-    pollJob(job_id, async job => {
-      btn.disabled = false;
-      if (job.result_dir) { RUNS.push({ dir: job.result_dir, label: `${p.name}/${version}` }); refreshRunSelects(); showReport(job.result_dir, `${p.name} — ${version}`, p); }
+      body: JSON.stringify({ target_dir: project.dir, label: patch.label, action: "validate", ...patchRunBody(patch) }) });
+    await pollJob(job_id, l => log.textContent = l, async j => {
+      if (j.result_dir) {
+        RUNS.push({ dir: j.result_dir, label: `${project.name}/${patch.label}` });
+        patch.last = { exit: j.exit_code, result_dir: j.result_dir, ts: Date.now() / 1000, findings: null };
+        // refresh the card header tag
+        const meta = card.querySelector(".cmeta"); meta.innerHTML = `${tagHTML(j.exit_code)}<span>…</span><span>just now</span>`;
+        blocks.dataset.loaded = "1"; await showReport(blocks, j.result_dir, project);
+        const fc = blocks.querySelectorAll(".finding").length;
+        meta.innerHTML = `${tagHTML(j.exit_code)}<span>${fc} findings</span><span>just now</span>`;
+      } else { blocks.innerHTML = `<p class="flag-on">run failed — see log above</p>`; }
     });
-  } catch (e) { appendLog(["error: " + e.message]); btn.disabled = false; }
+  } catch (e) { log.textContent = "error: " + e.message; }
 }
-async function runDiscover(p, version, btn) {
-  btn.disabled = true; startLog();
+
+async function runDiscover(project, patch, body) {
+  const log = logPanel(body); const blocks = body.querySelector(".blocks");
+  blocks.innerHTML = `<div class="block"><h4>Discover / fuzz — advisory, does not change the verdict</h4><p class="muted small">running…</p></div>`;
   try {
     const { job_id } = await api("/api/run", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target_dir: p.dir, base: "base", patched: version, action: "discover", budget: 150, seed: 0 }) });
-    pollJob(job_id, async job => {
-      btn.disabled = false;
-      if (job.result_dir) { try { renderDiscovered(await api("/api/discovered?dir=" + encodeURIComponent(job.result_dir))); } catch (e) { appendLog(["(no discovered.json)"]); } }
+      body: JSON.stringify({ target_dir: project.dir, action: "discover", budget: 150, seed: 0, ...patchRunBody(patch) }) });
+    await pollJob(job_id, l => log.textContent = l, async j => {
+      if (!j.result_dir) { blocks.innerHTML = `<p class="flag-on">discover failed — see log</p>`; return; }
+      const d = await api("/api/discovered?dir=" + encodeURIComponent(j.result_dir));
+      const b = el("div", "block"); b.innerHTML = `<h4>Discover / fuzz <span class="tag incon">advisory — does not change the verdict</span></h4>
+        <div class="small"><b>Hypothesis:</b> ${esc(d.hypothesis.text)}</div>
+        <div class="small muted">fuzzer: ${esc(d.fuzzer || "none")} — ${esc(d.fuzzer_note)}; budget used ${d.budget_used}</div>`;
+      if (!(d.candidates || []).length) b.innerHTML += `<p class="muted small">No confirmed candidate within the budget. Group-authored tests remain the primary source.</p>`;
+      (d.candidates || []).forEach(c => {
+        const row = el("div", "finding"); row.innerHTML = `<div class="fhead"><code>${esc(c.signature)}</code>
+          <span class="chip">len ${c.length}${c.minimized_len != null ? "→" + c.minimized_len : ""}</span>
+          <span class="chip">base ${esc(c.base_outcome)}</span><span class="chip">patched ${esc(c.patched_outcome)}</span>
+          <span class="chip">${c.through_changed_func ? "through changed fn" : "not through changed fn"}</span></div>`;
+        const save = el("button", "btn ghost", "save candidate"); save.style.margin = "6px 12px 10px";
+        save.onclick = async () => { await api("/api/save-candidate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dir: j.result_dir, cand_id: c.id }) }); toast("saved to ui/data/candidates/"); };
+        row.appendChild(save); b.appendChild(row);
+      });
+      blocks.innerHTML = ""; blocks.appendChild(b);
     });
-  } catch (e) { appendLog(["error: " + e.message]); btn.disabled = false; }
+  } catch (e) { log.textContent = "error: " + e.message; }
 }
 
-// ---------- report detail ----------
-async function showReport(dir, title, project) {
-  let r; try { r = await api("/api/report?dir=" + encodeURIComponent(dir)); } catch (e) { return; }
-  const d = $("#detail");
-  const c = el("div", "card");
-  c.innerHTML = `<h2>${esc(title)} ${exitBadge(r.exit_code)} <span class="muted">${esc(r.exit_label)}</span></h2>`;
-  // exit-code explanation
-  const f = r.flags || {};
-  const order = [["build_config_error", 30], ["security_failure", 10], ["functional_regression", 20], ["inconclusive", 40]];
-  const won = order.find(([k]) => f[k]);
-  const fl = el("div", "kv");
-  order.forEach(([k, code]) => fl.innerHTML += `<div>${k} (→${code})</div><div class="${f[k] ? "flag-on" : "flag-off"}">${f[k]}</div>`);
-  fl.innerHTML += `<div>result</div><div><b>exit ${r.exit_code}</b> — ${won ? "flag " + won[0] + " wins by priority 30>10>20>40>0" : "no flag → PASS"}</div>`;
-  c.appendChild(el("h3", null, "Exit code")); c.appendChild(fl);
-  if (r.reasons && r.reasons.length) c.appendChild(el("div", "muted", "reasons: " + r.reasons.map(esc).join("; ")));
+function testInput(project, patch, body) {
+  const blocks = body.querySelector(".blocks");
+  blocks.innerHTML = "";
+  const b = el("div", "block"); b.innerHTML = `<h4>Test an input <span class="tag incon">exploration only</span></h4>
+    <p class="muted small">Runs one input through the real pipeline on base and patched and shows the classification.</p>`;
+  const ta = el("textarea"); ta.placeholder = "paste input bytes (text)…";
+  const go = el("button", "btn solid", "Run on base & patched"); go.style.marginTop = "8px";
+  const out = el("div"); out.style.marginTop = "10px";
+  const log = logPanel(body);
+  go.onclick = async () => {
+    out.innerHTML = `<p class="muted small">running…</p>`;
+    try {
+      const { job_id } = await api("/api/explore", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target_dir: project.dir, input_text: ta.value, ...patchRunBody(patch) }) });
+      await pollJob(job_id, l => log.textContent = l, async j => {
+        if (!j.result_dir) { out.innerHTML = `<p class="flag-on">run failed — see log</p>`; return; }
+        const r = await api("/api/report?dir=" + encodeURIComponent(j.result_dir));
+        const d = (r.test_runs || []).filter(t => t.source === "discovered");
+        out.innerHTML = d.length ? d.map(t => `<table>
+          <tr><th></th><th>sanitized (classified)</th><th>release (termination)</th></tr>
+          <tr><td>base</td><td>${esc(t.base.classification.signature || "no error")}</td><td>${esc(t.base.release)}</td></tr>
+          <tr><td>patched</td><td>${esc(t.patched.classification.signature || "no error")}</td><td>${esc(t.patched.release)}</td></tr></table>`).join("")
+          : `<p class="muted small">input ran but was not classified as an error on base.</p>`;
+      });
+    } catch (e) { out.innerHTML = `<p class="flag-on">${esc(e.message)}</p>`; }
+  };
+  b.append(ta, go, out); blocks.appendChild(b);
+}
 
-  // findings
-  c.appendChild(el("h3", null, "Findings"));
-  if (!(r.findings || []).length) c.appendChild(el("div", "muted", "none"));
-  else {
-    const t = el("table"); t.innerHTML = "<tr><th>status</th><th>signature</th><th>type</th><th>mech</th><th>relation</th><th>replays</th><th>min</th></tr>";
-    r.findings.forEach(fd => {
-      const rel = fd.relation || {};
-      t.innerHTML += `<tr><td>${statusBadge(fd.status)}</td><td><code>${esc(fd.signature)}</code><br><span class="muted">${esc(fd.input_id||"")}</span></td>
-        <td>${esc(fd.error_type)}</td><td>${esc(fd.mechanism)}</td>
-        <td>${esc(rel.relation)}<br><span class="muted">${(rel.evidence||[]).map(esc).join("; ")}</span></td>
-        <td>${fd.replays ? (fd.replays.flaky ? "FLAKY" : (fd.replays.replays||[]).length + " ok") : "-"}</td>
-        <td>${fd.original_len != null ? fd.original_len + "→" + fd.minimized_len : "-"}</td></tr>`;
-    });
-    c.appendChild(t);
-  }
-  // functional
-  c.appendChild(el("h3", null, "Functional / boundary / invalid"));
-  const ft = el("table"); ft.innerHTML = "<tr><th>id</th><th>kind</th><th>base</th><th>patched</th><th>verdict</th></tr>";
-  (r.functional || []).forEach(x => ft.innerHTML += `<tr><td>${esc(x.id)}</td><td>${esc(x.kind)}</td><td>${x.base_pass?"pass":"fail"}</td><td>${x.patched_pass?"pass":"fail"}</td><td>${x.is_regression?statusBadge("FUNCTIONAL_REGRESSION"):(x.patched_pass?"ok":(x.base_pass?"fail":"base-fail"))}</td></tr>`);
-  c.appendChild(ft);
-  // hardening
-  c.appendChild(el("h3", null, "Hardening (release build)"));
-  const hd = r.hardening || {}; const ht = el("table"); ht.innerHTML = "<tr><th>property</th><th>base</th><th>patched</th></tr>";
-  const props = Object.keys((hd.base && hd.base.properties) || {});
-  props.forEach(k => { const b = hd.base.properties[k], p2 = (hd.patched.properties||{})[k]||{}; ht.innerHTML += `<tr><td>${esc(k)}</td><td>${esc(b.value)} <span class="muted">${esc(b.evidence)}</span></td><td>${esc(p2.value)}</td></tr>`; });
-  c.appendChild(ht);
-  if ((hd.warnings||[]).length) c.appendChild(el("div", "flag-on", "warnings: " + hd.warnings.map(esc).join("; ")));
-  c.appendChild(el("div", "muted", "PIE does not prove runtime ASLR; a canary symbol does not mean every function is protected."));
-
+async function viewDiff(project, patch, body) {
+  const blocks = body.querySelector(".blocks");
+  const b = el("div", "block"); b.innerHTML = `<h4>Diff &amp; bugs</h4>`;
+  const wrap = el("div"); wrap.style.cssText = "display:grid;grid-template-columns:1fr;gap:12px";
+  const pre = el("pre", "code diff"); pre.textContent = "loading diff…";
+  const findingsCol = el("div");
+  wrap.append(pre, findingsCol); b.appendChild(wrap); blocks.innerHTML = ""; blocks.appendChild(b);
   // diff
-  if (project) { c.appendChild(el("h3", null, "Diff")); const pre = el("pre", "log diff"); pre.textContent = "loading…"; c.appendChild(pre);
-    try { const version = title.split("—").pop().trim(); const txt = await (await fetch(`/api/diff?target_dir=${encodeURIComponent(project.dir)}&version=${encodeURIComponent(version)}`)).text();
-      pre.innerHTML = txt.split("\n").map(l => { const cl = l.startsWith("+")&&!l.startsWith("+++")?"add":l.startsWith("-")&&!l.startsWith("---")?"del":l.startsWith("@@")?"fn":""; return `<span class="${cl}">${esc(l)}</span>`; }).join("\n"); } catch (e) { pre.textContent = "(diff unavailable)"; }
-  }
-  d.innerHTML = ""; d.appendChild(c);
+  let changed = new Set();
+  try {
+    const url = patch.kind === "added" ? `/api/diff?patch_path=${encodeURIComponent(patch.patch_path)}`
+      : `/api/diff?target_dir=${encodeURIComponent(project.dir)}&version=${encodeURIComponent(patch.label)}`;
+    const txt = await apiText(url);
+    pre.innerHTML = txt.split("\n").map(l => {
+      const m = l.match(/@@.*@@\s*(.*)/); if (m) { const fn = (m[1].match(/([A-Za-z_]\w*)\s*\(/) || [])[1]; if (fn) changed.add(fn); }
+      const c = l.startsWith("+") && !l.startsWith("+++") ? "add" : l.startsWith("-") && !l.startsWith("---") ? "del" : l.startsWith("@@") ? "hunk" : "";
+      return `<span class="${c}">${esc(l)}</span>`;
+    }).join("\n");
+  } catch (e) { pre.textContent = "(diff unavailable)"; }
+  // findings beside it (from last run, if any)
+  if (patch.last && patch.last.result_dir) {
+    try {
+      const r = await api("/api/report?dir=" + encodeURIComponent(patch.last.result_dir));
+      findingsCol.innerHTML = `<h4>Findings from the last run</h4>` + ((r.findings || []).map(f =>
+        `<div class="finding"><div class="fhead">${tagForStatus(f.status)}<code>${esc(f.signature)}</code>
+         <span class="small muted">${esc((f.relation || {}).relation || "")}</span></div></div>`).join("") || `<p class="muted small">no findings</p>`);
+    } catch (e) {}
+  } else findingsCol.innerHTML = `<p class="muted small">Run validation to see the findings beside the diff.</p>`;
 }
 
-function renderDiscovered(disc) {
-  const d = $("#detail"); const c = el("div", "card");
-  c.innerHTML = `<h2>Discovery <span class="badge exit-unknown">advisory</span></h2>
-    <div><b>Hypothesis:</b> ${esc(disc.hypothesis.text)}</div>
-    <div class="muted">fuzzer: ${esc(disc.fuzzer||"none")} — ${esc(disc.fuzzer_note)} · budget used ${disc.budget_used}</div>`;
-  const t = el("table"); t.innerHTML = "<tr><th>id</th><th>signature</th><th>len</th><th>base</th><th>patched</th><th>through changed fn</th></tr>";
-  (disc.candidates||[]).forEach(x => t.innerHTML += `<tr><td>${esc(x.id)}</td><td><code>${esc(x.signature)}</code></td><td>${x.length}${x.minimized_len!=null?"→"+x.minimized_len:""}</td><td>${esc(x.base_outcome)}</td><td>${esc(x.patched_outcome)}</td><td>${x.through_changed_func}</td></tr>`);
-  c.appendChild(t);
-  c.appendChild(el("div", "muted", disc.note || ""));
-  d.innerHTML = ""; d.appendChild(c);
+function tagForStatus(s) {
+  const m = { FIXED: "pass", INCOMPLETE_FIX: "vuln", NEW_ISSUE: "vuln", FUNCTIONAL_REGRESSION: "reg", INCONCLUSIVE: "incon" };
+  return `<span class="tag ${m[s] || "incon"}">${esc(s)}</span>`;
 }
+
+// ---------- report rendering (blocks) ----------
+async function showReport(container, dir, project) {
+  let r; try { r = await api("/api/report?dir=" + encodeURIComponent(dir)); } catch (e) { container.innerHTML = `<p class="flag-on">${esc(e.message)}</p>`; return; }
+  container.innerHTML = "";
+  const changed = new Set((r.findings || []).flatMap(f => (f.relation || {}).changed_functions || []));
+
+  // Findings
+  const fb = el("div", "block"); fb.innerHTML = `<h4>Findings</h4>`;
+  if (!(r.findings || []).length) fb.innerHTML += `<p class="muted small">No confirmed security findings.</p>`;
+  (r.findings || []).forEach(f => fb.appendChild(renderFinding(f, r, dir, project)));
+  container.appendChild(fb);
+
+  // Functional
+  const funcB = el("div", "block"); funcB.innerHTML = `<h4>Functional / boundary / invalid</h4>`;
+  const ft = el("table"); ft.innerHTML = `<tr><th>test</th><th>kind</th><th>base</th><th>patched</th><th>result</th></tr>`;
+  (r.functional || []).forEach(x => ft.innerHTML += `<tr><td>${esc(x.id)}</td><td>${esc(x.kind)}</td>
+    <td>${x.base_pass ? "pass" : "fail"}</td><td>${x.patched_pass ? "pass" : "fail"}</td>
+    <td>${x.is_regression ? tagForStatus("FUNCTIONAL_REGRESSION") : (x.patched_pass ? "ok" : (x.base_pass ? "fail" : "base-fail"))}</td></tr>`);
+  funcB.appendChild(ft); container.appendChild(funcB);
+
+  // Hardening
+  const hb = el("div", "block"); hb.innerHTML = `<h4>Hardening (release build)</h4>`;
+  const hd = r.hardening || {}; const ht = el("table"); ht.innerHTML = `<tr><th>property</th><th>base</th><th>patched</th><th>evidence (base)</th></tr>`;
+  Object.keys((hd.base && hd.base.properties) || {}).forEach(k => { const bb = hd.base.properties[k], pp = (hd.patched.properties || {})[k] || {};
+    ht.innerHTML += `<tr><td>${esc(k)}</td><td>${esc(bb.value)}</td><td>${esc(pp.value)}</td><td class="small muted">${esc(bb.evidence)}</td></tr>`; });
+  hb.appendChild(ht);
+  if ((hd.warnings || []).length) hb.appendChild(el("p", "flag-on small", "warnings: " + hd.warnings.map(esc).join("; ")));
+  hb.appendChild(el("p", "muted small", "PIE does not prove runtime ASLR; a canary symbol does not mean every function is protected."));
+  container.appendChild(hb);
+
+  // Exit-code explanation
+  const xb = el("div", "block"); xb.innerHTML = `<h4>Exit code — ${tagHTML(r.exit_code)} <span class="muted small">${esc(r.exit_label)}</span></h4>`;
+  const f = r.flags || {}; const order = [["build_config_error", 30], ["security_failure", 10], ["functional_regression", 20], ["inconclusive", 40]];
+  const won = order.find(([k]) => f[k]);
+  const kv = el("div", "kv");
+  order.forEach(([k, code]) => kv.innerHTML += `<div>${k} (→ exit ${code})</div><div class="${f[k] ? "flag-on" : "flag-off"}">${f[k]}</div>`);
+  kv.innerHTML += `<div><b>final</b></div><div><b>exit ${r.exit_code}</b> — ${won ? "flag <code>" + won[0] + "</code> wins by priority 30 &gt; 10 &gt; 20 &gt; 40 &gt; 0" : "no flag set → PASS"}</div>`;
+  xb.appendChild(kv);
+  if ((r.reasons || []).length) xb.appendChild(el("p", "muted small", "reasons: " + r.reasons.map(esc).join("; ")));
+  container.appendChild(xb);
+}
+
+function renderFinding(f, report, dir, project) {
+  const fr = el("div", "finding");
+  const rel = f.relation || {};
+  fr.appendChild(el("div", "fhead", `${tagForStatus(f.status)}
+    <code>${esc(f.signature)}</code>
+    <span class="chip">${esc(f.error_type)}</span><span class="chip">via ${esc(f.mechanism)}</span>
+    <span class="chip">relation: ${esc(rel.relation || "?")}</span>`));
+  const fb = el("div", "fbody");
+  // signature frame (crash location) with changed-function highlight
+  const sig = (f.signature || "").split("@"); const func = sig[1] || "?", file = sig[2] || "?";
+  const hot = (rel.changed_functions || []).includes(func) || (rel.evidence || []).some(e => e.includes(func));
+  fb.innerHTML = `<div class="block"><h4>Crash location</h4>
+    <div class="sigframe">${esc(sig[0] || "")} in <span class="${hot ? "hot" : ""}">${esc(func)}</span> (${esc(file)})${hot ? "  ← changed function" : ""}</div>
+    <div class="small muted" style="margin-top:6px">termination: ${esc(f.termination)}</div></div>
+    <div class="block"><h4>Relation to the patch — ${esc(rel.relation || "?")}</h4>
+    <ul class="small">${(rel.evidence || []).map(e => `<li>${esc(e)}</li>`).join("") || "<li>no evidence</li>"}</ul></div>`;
+  // replays
+  const rp = f.replays || {}; const rpB = el("div", "block");
+  rpB.innerHTML = `<h4>Replays (${(rp.replays || []).length})</h4><div class="small">${rp.flaky ? '<span class="flag-on">FLAKY</span>' : "stable across replays"}${rp.stable_signature ? " · " + esc(rp.stable_signature) : ""}</div>`;
+  fb.appendChild(rpB);
+  // original vs minimized
+  const inB = el("div", "block"); inB.innerHTML = `<h4>Input: original ${f.original_len} → minimized ${f.minimized_len} bytes</h4>`;
+  const btn = el("button", "btn ghost", "show original vs minimized");
+  const pre = el("pre", "code"); pre.style.display = "none";
+  btn.onclick = async () => {
+    pre.style.display = "block"; pre.textContent = "loading…";
+    try {
+      const q = `dir=${encodeURIComponent(dir)}&target=${encodeURIComponent(report.target)}&input_id=${encodeURIComponent(f.input_id)}`;
+      const [o, m] = await Promise.all([api("/api/finding-input?" + q + "&which=orig"), api("/api/finding-input?" + q + "&which=min")]);
+      pre.textContent = `original (${o.len} bytes):\n${o.text}\n\nminimized (${m.len} bytes):\n${m.text}`;
+    } catch (e) { pre.textContent = "(bundle input unavailable: " + e.message + ")"; }
+  };
+  inB.append(btn, pre); fb.appendChild(inB);
+  fr.appendChild(fb);
+  fr.querySelector(".fhead").onclick = () => fr.classList.toggle("open");
+  return fr;
+}
+
+// ---------- add patch ----------
+async function addPatch(project) {
+  const path = prompt(`Add a patch to "${project.name}".\nEnter a path to a .diff/.patch file (relative to the repo):`, "targets/" + project.name + "/patches/");
+  if (!path) return;
+  try { await api("/api/add-patch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ target_dir: project.dir, name: path.split("/").pop(), patch_path: path }) }); toast("patch added"); loadProjects(); }
+  catch (e) { toast("error: " + e.message); }
+}
+
+// ---------- add project ----------
+$("#apSave").onclick = async () => {
+  const msg = $("#apMsg"); msg.textContent = "validating…"; msg.className = "small muted";
+  try { const r = await api("/api/add-project", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: $("#apName").value, yaml_text: $("#apYaml").value }) });
+    msg.textContent = r.note || "saved"; msg.className = "small"; loadProjects();
+  } catch (e) { msg.textContent = e.message; msg.className = "small flag-on"; }
+};
 
 // ---------- compare ----------
-function fillSelect(sel, pairs) { sel.innerHTML = ""; pairs.forEach(([v, label]) => { const o = el("option"); o.value = v; o.textContent = label; sel.appendChild(o); }); }
-function refreshRunSelects() { const pairs = RUNS.map(r => [r.dir, r.label + " (" + r.dir.split("/")[1] + ")"]); fillSelect($("#cmpA"), pairs); fillSelect($("#cmpB"), pairs); }
-$("#cmpBtn").onclick = async () => {
+function refreshCmp() { const opts = RUNS.map((r, i) => `<option value="${esc(r.dir)}">${esc(r.label)} (${r.dir.split("/")[1]})</option>`).join(""); $("#cmpA").innerHTML = opts; $("#cmpB").innerHTML = opts; }
+$("#cmpGo").onclick = async () => {
   const out = $("#cmpOut"); out.innerHTML = "loading…";
   try {
     const [a, b] = await Promise.all([api("/api/report?dir=" + encodeURIComponent($("#cmpA").value)), api("/api/report?dir=" + encodeURIComponent($("#cmpB").value))]);
-    const row = (label, fa, fb) => `<tr><td>${esc(label)}</td><td>${fa}</td><td>${fb}</td></tr>`;
+    const row = (k, x, y) => `<tr><td>${esc(k)}</td><td>${x}</td><td>${y}</td></tr>`;
+    const stn = r => (r.findings || []).map(f => tagForStatus(f.status)).join(" ") || "—";
     out.innerHTML = `<table><tr><th></th><th>A</th><th>B</th></tr>
-      ${row("exit", exitBadge(a.exit_code), exitBadge(b.exit_code))}
-      ${row("statuses", (a.findings||[]).map(f=>statusBadge(f.status)).join(" "), (b.findings||[]).map(f=>statusBadge(f.status)).join(" "))}
+      ${row("exit", tagHTML(a.exit_code), tagHTML(b.exit_code))}
+      ${row("statuses", stn(a), stn(b))}
       ${row("security flag", a.flags.security_failure, b.flags.security_failure)}
       ${row("regression flag", a.flags.functional_regression, b.flags.functional_regression)}
-      ${row("hardening warnings", (a.hardening.warnings||[]).length, (b.hardening.warnings||[]).length)}</table>`;
-  } catch (e) { out.innerHTML = "error: " + esc(e.message); }
+      ${row("inconclusive flag", a.flags.inconclusive, b.flags.inconclusive)}
+      ${row("hardening warnings", (a.hardening.warnings || []).length, (b.hardening.warnings || []).length)}</table>`;
+  } catch (e) { out.innerHTML = `<p class="flag-on">${esc(e.message)}</p>`; }
 };
 
 // ---------- notes ----------
-async function loadNotes() { const { notes } = await api("/api/notes"); const l = $("#noteList"); l.innerHTML = "";
-  notes.slice().reverse().forEach(n => { const c = el("div", "card note"); c.innerHTML = `<div class="muted">${esc(n.ref||n.scope)} · ${new Date((n.ts||0)*1000).toLocaleString()}</div><div>${esc(n.text)}</div>`; l.appendChild(c); });
-  window._notes = notes; }
-$("#noteSave").onclick = async () => { await api("/api/notes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ref: $("#noteRef").value, text: $("#noteText").value }) }); $("#noteText").value = ""; loadNotes(); };
-$("#noteExport").onclick = () => { const md = "# pvt notes\n\n" + (window._notes||[]).map(n => `- **${n.ref||n.scope}**: ${n.text}`).join("\n"); const b = new Blob([md], { type: "text/markdown" }); const a = el("a"); a.href = URL.createObjectURL(b); a.download = "pvt-notes.md"; a.click(); };
+let NOTES = [];
+async function loadNotes() { NOTES = (await api("/api/notes")).notes; drawNotes(); }
+function drawNotes() { const q = ($("#noteSearch").value || "").toLowerCase(); const l = $("#noteList"); l.innerHTML = "";
+  NOTES.slice().reverse().filter(n => !q || (n.text + " " + (n.ref || "")).toLowerCase().includes(q)).forEach(n => {
+    l.appendChild(el("div", "note", `<div class="small muted">${esc(n.ref || n.scope)} · ${new Date((n.ts || 0) * 1000).toLocaleString()}</div><div>${esc(n.text)}</div>`)); }); }
+$("#noteSearch").oninput = drawNotes;
+$("#noteSave").onclick = async () => { if (!$("#noteText").value.trim()) return; await api("/api/notes", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ref: $("#noteRef").value, text: $("#noteText").value }) }); $("#noteText").value = ""; loadNotes(); toast("note saved"); };
+$("#noteExport").onclick = () => { const md = "# pvt notes\n\n" + NOTES.map(n => `- **${n.ref || n.scope}** (${new Date((n.ts || 0) * 1000).toLocaleString()}): ${n.text}`).join("\n"); const b = new Blob([md], { type: "text/markdown" }); const a = el("a"); a.href = URL.createObjectURL(b); a.download = "pvt-notes.md"; a.click(); };
 
-// ---------- explore ----------
-function syncExpPatched() { const p = PROJECTS.find(x => x.dir === $("#expProject").value); if (p) fillSelect($("#expPatched"), p.versions.filter(v => v !== "base").map(v => [v, v])); }
-$("#expRun").onclick = async () => {
-  const out = $("#expOut"); out.innerHTML = "running…"; startLog();
-  try {
-    const { job_id } = await api("/api/explore", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target_dir: $("#expProject").value, base: "base", patched: $("#expPatched").value, input_text: $("#expInput").value }) });
-    pollJob(job_id, async job => {
-      if (!job.result_dir) { out.innerHTML = "no result"; return; }
-      const r = await api("/api/report?dir=" + encodeURIComponent(job.result_dir));
-      const d = (r.test_runs||[]).filter(t => t.source === "discovered");
-      out.innerHTML = d.length ? d.map(t => `<div class="card"><b>${esc(t.input_id)}</b><div class="kv">
-        <div>base (sanitized)</div><div>${esc(t.base.sanitized)} · ${esc(t.base.classification.signature||"no error")}</div>
-        <div>patched (sanitized)</div><div>${esc(t.patched.sanitized)} · ${esc(t.patched.classification.signature||"no error")}</div></div></div>`).join("")
-        : "input ran but was not classified as an error on base.";
-    });
-  } catch (e) { out.innerHTML = "error: " + esc(e.message); }
-};
-$("#expDiscover").onclick = async () => {
-  const out = $("#expOut"); out.innerHTML = "discovering…"; startLog();
-  try {
-    const { job_id } = await api("/api/run", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target_dir: $("#expProject").value, base: "base", patched: $("#expPatched").value, action: "discover", budget: 150, seed: 0 }) });
-    pollJob(job_id, async job => { if (job.result_dir) { const disc = await api("/api/discovered?dir=" + encodeURIComponent(job.result_dir)); out.innerHTML = `<div class="card"><b>Hypothesis:</b> ${esc(disc.hypothesis.text)}<br><span class="muted">${(disc.candidates||[]).length} confirmed candidate(s)</span></div>`; } });
-  } catch (e) { out.innerHTML = "error: " + esc(e.message); }
-};
-
-loadProjects(); loadNotes();
+loadProjects();

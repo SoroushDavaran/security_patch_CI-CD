@@ -2,12 +2,12 @@
   "tool_version": "1.0.0",
   "target": "recsum",
   "inputs": {
-    "repo": "/mnt/d/SUT Bin/Sec/pvt-project/ui/data/runs/da1792611856/repo/recsum",
+    "repo": "/home/asus/.pvt-ui/66d20707d6c6/repo/recsum",
     "base_rev": "base",
     "patched_rev": "incomplete",
     "patch_file": null,
-    "base_commit": "34a44942cb31b589fdd827f9549a4a65921ad593",
-    "patched_commit": "6144a5203b43577833e635bd843407d318e05a50",
+    "base_commit": "0545299913da5375f80ae53eca4936c14fbad844",
+    "patched_commit": "785ed58bdda2a741aab1c6a233c74ea34a4a9625",
     "patch_sha256": null
   },
   "environment": {
@@ -16,18 +16,18 @@
   },
   "builds": {
     "base": {
-      "commit": "34a44942cb31b589fdd827f9549a4a65921ad593",
+      "commit": "0545299913da5375f80ae53eca4936c14fbad844",
       "patch_sha256": null,
       "binaries": {
         "release": {
-          "sha256": "9c0ae724ffd5683e25b417ef99e4ca65de7e1330363ce3132f685d5c53ec91f0",
+          "sha256": "43b8a40f777b00a6b31eb03cc67c9c5d3b7705475ca22127f0e7c060e08da4ed",
           "compiler": "cc",
           "compiler_version": "cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
           "cflags": [],
           "ldflags": []
         },
         "sanitized": {
-          "sha256": "c72be574e7edf4b5e0e07c10f156757ddd5d3ae18fee88390f0b46a5d362c952",
+          "sha256": "25dbbd3546f229f0b156620f0104af99d273e4914fdbd9a07d2e22dc5bd05794",
           "compiler": "clang",
           "compiler_version": "Ubuntu clang version 21.1.8 (6ubuntu1)",
           "cflags": [
@@ -44,18 +44,18 @@
       }
     },
     "patched": {
-      "commit": "6144a5203b43577833e635bd843407d318e05a50",
+      "commit": "785ed58bdda2a741aab1c6a233c74ea34a4a9625",
       "patch_sha256": null,
       "binaries": {
         "release": {
-          "sha256": "449504fb2f849a47c1ae6dfa496e20da3673463db9f2c0c8bbbb02e7e1fc21c3",
+          "sha256": "2f6cfa812e4cab843b3cb8409a1cc6b88ce3d62cf9c3013e05252bf49389a6ce",
           "compiler": "cc",
           "compiler_version": "cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
           "cflags": [],
           "ldflags": []
         },
         "sanitized": {
-          "sha256": "b0d528522fc65c732ce123c8951e465f0c09c4cce15eef277587fa7c45726902",
+          "sha256": "9e4a24283e51ef2b1b4cd0350853cc069525f749709b5f74786aefeb62962ad8",
           "compiler": "clang",
           "compiler_version": "Ubuntu clang version 21.1.8 (6ubuntu1)",
           "cflags": [
@@ -83,10 +83,10 @@
           "error_type": "stack-buffer-overflow",
           "mechanism": "asan",
           "confirmed": true,
-          "signature": "stack-buffer-overflow@copy_field /mnt/d/SUT@recsum.c",
+          "signature": "stack-buffer-overflow@copy_field@recsum.c",
           "signature_parts": {
             "error_type": "stack-buffer-overflow",
-            "func": "copy_field /mnt/d/SUT",
+            "func": "copy_field",
             "file": "recsum.c"
           },
           "detail": "AddressSanitizer report"
@@ -115,10 +115,10 @@
           "error_type": "stack-buffer-overflow",
           "mechanism": "asan",
           "confirmed": true,
-          "signature": "stack-buffer-overflow@copy_field /mnt/d/SUT@recsum.c",
+          "signature": "stack-buffer-overflow@copy_field@recsum.c",
           "signature_parts": {
             "error_type": "stack-buffer-overflow",
-            "func": "copy_field /mnt/d/SUT",
+            "func": "copy_field",
             "file": "recsum.c"
           },
           "detail": "AddressSanitizer report"
@@ -131,10 +131,10 @@
           "error_type": "stack-buffer-overflow",
           "mechanism": "asan",
           "confirmed": true,
-          "signature": "stack-buffer-overflow@copy_field /mnt/d/SUT@recsum.c",
+          "signature": "stack-buffer-overflow@copy_field@recsum.c",
           "signature_parts": {
             "error_type": "stack-buffer-overflow",
-            "func": "copy_field /mnt/d/SUT",
+            "func": "copy_field",
             "file": "recsum.c"
           },
           "detail": "AddressSanitizer report"
@@ -145,13 +145,14 @@
   "findings": [
     {
       "input_id": "sec_name100",
-      "signature": "stack-buffer-overflow@copy_field /mnt/d/SUT@recsum.c",
+      "signature": "stack-buffer-overflow@copy_field@recsum.c",
       "error_type": "stack-buffer-overflow",
       "mechanism": "asan",
       "termination": "signal SIGABRT(6)",
       "relation": {
-        "relation": "unknown",
+        "relation": "linked",
         "evidence": [
+          "changed function emit appears in the stack trace",
           "same input behaves differently on base vs patched (corresponding build)"
         ],
         "changed_functions": [
@@ -161,23 +162,23 @@
       },
       "original_len": 109,
       "minimized_len": 35,
-      "bundle": "/mnt/d/SUT Bin/Sec/pvt-project/ui/data/runs/da1792611856/out/bundles/recsum_sec_name100",
+      "bundle": "/home/asus/.pvt-ui/66d20707d6c6/out/bundles/recsum_sec_name100",
       "replays": {
         "flaky": false,
-        "stable_signature": "stack-buffer-overflow@copy_field /mnt/d/SUT@recsum.c",
+        "stable_signature": "stack-buffer-overflow@copy_field@recsum.c",
         "replays": [
           {
-            "signature": "stack-buffer-overflow@copy_field /mnt/d/SUT@recsum.c",
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
             "termination": "signal SIGABRT(6)",
             "confirmed": true
           },
           {
-            "signature": "stack-buffer-overflow@copy_field /mnt/d/SUT@recsum.c",
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
             "termination": "signal SIGABRT(6)",
             "confirmed": true
           },
           {
-            "signature": "stack-buffer-overflow@copy_field /mnt/d/SUT@recsum.c",
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
             "termination": "signal SIGABRT(6)",
             "confirmed": true
           }
@@ -185,20 +186,20 @@
       },
       "minimized_replays": {
         "flaky": false,
-        "stable_signature": "stack-buffer-overflow@copy_field /mnt/d/SUT@recsum.c",
+        "stable_signature": "stack-buffer-overflow@copy_field@recsum.c",
         "replays": [
           {
-            "signature": "stack-buffer-overflow@copy_field /mnt/d/SUT@recsum.c",
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
             "termination": "signal SIGABRT(6)",
             "confirmed": true
           },
           {
-            "signature": "stack-buffer-overflow@copy_field /mnt/d/SUT@recsum.c",
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
             "termination": "signal SIGABRT(6)",
             "confirmed": true
           },
           {
-            "signature": "stack-buffer-overflow@copy_field /mnt/d/SUT@recsum.c",
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
             "termination": "signal SIGABRT(6)",
             "confirmed": true
           }
@@ -208,14 +209,14 @@
     },
     {
       "input_id": "sec_city100",
-      "signature": "stack-buffer-overflow@copy_field /mnt/d/SUT@recsum.c",
+      "signature": "stack-buffer-overflow@copy_field@recsum.c",
       "error_type": "stack-buffer-overflow",
       "mechanism": "asan",
       "termination": "signal SIGABRT(6)",
       "relation": {
         "relation": "unknown",
         "evidence": [
-          "no changed function/line matches the stack trace"
+          "changed function emit appears in the stack trace"
         ],
         "changed_functions": [
           "__attribute__",
@@ -224,23 +225,23 @@
       },
       "original_len": 107,
       "minimized_len": 35,
-      "bundle": "/mnt/d/SUT Bin/Sec/pvt-project/ui/data/runs/da1792611856/out/bundles/recsum_sec_city100",
+      "bundle": "/home/asus/.pvt-ui/66d20707d6c6/out/bundles/recsum_sec_city100",
       "replays": {
         "flaky": false,
-        "stable_signature": "stack-buffer-overflow@copy_field /mnt/d/SUT@recsum.c",
+        "stable_signature": "stack-buffer-overflow@copy_field@recsum.c",
         "replays": [
           {
-            "signature": "stack-buffer-overflow@copy_field /mnt/d/SUT@recsum.c",
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
             "termination": "signal SIGABRT(6)",
             "confirmed": true
           },
           {
-            "signature": "stack-buffer-overflow@copy_field /mnt/d/SUT@recsum.c",
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
             "termination": "signal SIGABRT(6)",
             "confirmed": true
           },
           {
-            "signature": "stack-buffer-overflow@copy_field /mnt/d/SUT@recsum.c",
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
             "termination": "signal SIGABRT(6)",
             "confirmed": true
           }
@@ -248,20 +249,20 @@
       },
       "minimized_replays": {
         "flaky": false,
-        "stable_signature": "stack-buffer-overflow@copy_field /mnt/d/SUT@recsum.c",
+        "stable_signature": "stack-buffer-overflow@copy_field@recsum.c",
         "replays": [
           {
-            "signature": "stack-buffer-overflow@copy_field /mnt/d/SUT@recsum.c",
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
             "termination": "signal SIGABRT(6)",
             "confirmed": true
           },
           {
-            "signature": "stack-buffer-overflow@copy_field /mnt/d/SUT@recsum.c",
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
             "termination": "signal SIGABRT(6)",
             "confirmed": true
           },
           {
-            "signature": "stack-buffer-overflow@copy_field /mnt/d/SUT@recsum.c",
+            "signature": "stack-buffer-overflow@copy_field@recsum.c",
             "termination": "signal SIGABRT(6)",
             "confirmed": true
           }
@@ -309,7 +310,7 @@
   ],
   "hardening": {
     "base": {
-      "binary": "/mnt/d/SUT Bin/Sec/pvt-project/ui/data/runs/da1792611856/out/work/wt-base-release-0/recsum",
+      "binary": "/home/asus/.pvt-ui/66d20707d6c6/out/work/wt-base-release-0/recsum",
       "error": null,
       "properties": {
         "pie": {
@@ -331,7 +332,7 @@
       }
     },
     "patched": {
-      "binary": "/mnt/d/SUT Bin/Sec/pvt-project/ui/data/runs/da1792611856/out/work/wt-patched-release-2/recsum",
+      "binary": "/home/asus/.pvt-ui/66d20707d6c6/out/work/wt-patched-release-2/recsum",
       "error": null,
       "properties": {
         "pie": {

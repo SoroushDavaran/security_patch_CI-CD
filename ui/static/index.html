@@ -3,81 +3,81 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>pvt — patch validation workbench</title>
+<title>pvt workbench</title>
 <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
 <header>
-  <div>
+  <div class="brand">
     <h1>pvt workbench</h1>
-    <div class="sub">viewer &amp; debugger — does not change any verdict</div>
+    <p>read, run and compare patch validations — never changes a verdict</p>
   </div>
-  <nav>
-    <button data-view="projects" class="active">Projects</button>
-    <button data-view="compare">Compare</button>
-    <button data-view="notes">Notes</button>
-    <button data-view="explore">Explore</button>
-    <button class="theme-btn" id="themeBtn" title="Toggle theme">◐</button>
-  </nav>
+  <div class="legend" id="legend">
+    <span class="lbl">status:</span>
+    <span class="tag pass">PASS / fixed</span>
+    <span class="tag vuln">vuln remains / new issue</span>
+    <span class="tag reg">functional regression</span>
+    <span class="tag build">build/config error</span>
+    <span class="tag incon">inconclusive</span>
+    <span class="tag notrun">not run</span>
+  </div>
+  <div class="spacer"></div>
+  <button class="hbtn" id="btnCompare">Compare</button>
+  <button class="hbtn" id="btnNotes">Notes</button>
+  <button class="hbtn" id="btnAddProject">Add project</button>
+  <button class="hbtn" id="btnTheme" title="Toggle light / dark">◐</button>
 </header>
 
-<main>
-  <section id="projects" class="view active">
-    <div class="card">
-      <h2>Projects</h2>
-      <div class="muted">Discovered from <code>targets/</code>. Pick a version to run or inspect.</div>
-      <div id="projectGrid" class="grid" style="margin-top:12px"></div>
-    </div>
-    <div id="detail"></div>
-    <div class="card" id="logCard" style="display:none">
-      <h3>Run log</h3>
-      <pre class="log" id="log"></pre>
-    </div>
-  </section>
+<main id="projects"><p class="muted">Loading projects…</p></main>
 
-  <section id="compare" class="view">
-    <div class="card">
-      <h2>Compare two runs</h2>
-      <div class="row">
-        <select id="cmpA"></select><span>vs</span><select id="cmpB"></select>
-        <button class="act primary" id="cmpBtn">Compare</button>
-      </div>
-      <div id="cmpOut" style="margin-top:12px"></div>
+<!-- Compare overlay -->
+<div class="overlay" id="compareOverlay">
+  <div class="sheet">
+    <h2>Compare two runs</h2>
+    <p class="muted small">Pick two runs from this session (run a validation first to populate).</p>
+    <div class="row" style="margin:10px 0">
+      <select id="cmpA" class="field"></select><span>vs</span><select id="cmpB" class="field"></select>
+      <button class="btn solid" id="cmpGo">Compare</button>
+      <button class="btn ghost" data-close>Close</button>
     </div>
-  </section>
+    <div id="cmpOut"></div>
+  </div>
+</div>
 
-  <section id="notes" class="view">
-    <div class="card">
-      <h2>Notes</h2>
-      <div class="row">
-        <input id="noteRef" placeholder="reference (e.g. jq/incomplete finding)" style="flex:1">
-      </div>
-      <textarea id="noteText" placeholder="a comment on a patch, finding or diff line…"></textarea>
-      <div class="row"><button class="act primary" id="noteSave">Save note</button>
-        <button class="act" id="noteExport">Export Markdown</button></div>
-      <div id="noteList" style="margin-top:12px"></div>
+<!-- Notes overlay -->
+<div class="overlay" id="notesOverlay">
+  <div class="sheet">
+    <h2>Notes</h2>
+    <div class="row"><input id="noteRef" class="field" style="flex:1" placeholder="reference (e.g. jq / incomplete / finding)"></div>
+    <textarea id="noteText" placeholder="a note on a patch or a finding…"></textarea>
+    <div class="row" style="margin:8px 0">
+      <button class="btn solid" id="noteSave">Save</button>
+      <input id="noteSearch" class="field" style="flex:1" placeholder="search notes…">
+      <button class="btn" id="noteExport">Export .md</button>
+      <button class="btn ghost" data-close>Close</button>
     </div>
-  </section>
+    <div id="noteList"></div>
+  </div>
+</div>
 
-  <section id="explore" class="view">
-    <div class="card">
-      <h2>Explore <span class="badge exit-unknown">does not affect verdicts</span></h2>
-      <div class="muted">Run a pasted input through the real pipeline (via <code>validate
-        --with-discovered</code>) and see its classification on base and patched.</div>
-      <div class="row" style="margin-top:10px">
-        <select id="expProject"></select>
-        <select id="expPatched"></select>
-      </div>
-      <textarea id="expInput" placeholder="paste input bytes (text)…"></textarea>
-      <div class="row">
-        <button class="act primary" id="expRun">Run input</button>
-        <button class="act" id="expDiscover">Discover inputs from the patch</button>
-      </div>
-      <div id="expOut" style="margin-top:12px"></div>
+<!-- Add project overlay -->
+<div class="overlay" id="addProjectOverlay">
+  <div class="sheet">
+    <h2>Add an external project</h2>
+    <p class="muted small">Draft a <code>target.yaml</code> for a C/C++ project. It is validated with the
+      tool's own config check before saving. <b>An external project still needs a working build and a
+      functional oracle — it cannot be zero-config.</b> Saved under <code>ui/data/projects/</code>.</p>
+    <div class="row"><input id="apName" class="field" style="flex:1" placeholder="project name"></div>
+    <textarea id="apYaml" style="min-height:220px" placeholder="paste a target.yaml here (see targets/recsum/target.yaml for the schema)"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="btn solid" id="apSave">Validate &amp; save</button>
+      <button class="btn ghost" data-close>Close</button>
+      <span id="apMsg" class="small"></span>
     </div>
-  </section>
-</main>
+  </div>
+</div>
 
+<div class="toast" id="toast"></div>
 <script src="/static/app.js"></script>
 </body>
 </html>

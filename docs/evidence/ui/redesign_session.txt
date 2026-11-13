@@ -1,0 +1,14 @@
+Redesigned UI — live backend session (server 127.0.0.1:8765)
+
+GET / -> 3385 bytes; redesigned legend present: True
+projects: jq[4p/0f] "Base is **jq 1.5** (source in `src-base/...", recsum[4p/1f] "`recsum` summarizes records read from a ..."
+recsum patch cards: base(not run), correct(not run), incomplete(run), regression(not run)
+[btn1 Run validation] exit=10 (VULN_REMAINS_OR_NEW_ISSUE); findings=2; statuses=['INCOMPLETE_FIX', 'INCOMPLETE_FIX']
+[finding drill-down] sec_name100 orig=109B min=35B relation=linked
+[card state] incomplete last.exit=10 findings=2 (filter/sort source)
+[btn2 Discover] advisory=True; hypothesis="patch changes function(s): __attribute__, emit; touches nume..."; candidates=0
+[btn3 Test an input] discovered:cand00 base=stack-buffer-overflow@copy_field@recsum.c patched=clean
+[btn4 View diff] diff 987 bytes; shows copy_field_safe: True
+[notes] saved; count=3
+[add-project] invalid config rejected by tool's config check: HTTP 400
+[security] path escape rejected: HTTP 400

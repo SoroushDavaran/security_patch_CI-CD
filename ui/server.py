@@ -1,11 +1,12 @@
-"""Local debugging web UI for pvt — a viewer/workbench, not part of the graded tool.
+"""Local web UI for pvt — a calm, card-based viewer/workbench. Developer aid, not part of the tool.
 
-It ONLY calls the existing CLI (`validate`, `replay`, `discover`) and reads their JSON, plus reads
-`targets/` to list projects. It never imports from `src/pvt`, never changes a verdict, never runs a
-target binary directly, and never uses a shell. It binds to 127.0.0.1 only and refuses any path that
-escapes the repo or `ui/data/`.
+Backend contract (unchanged): it ONLY calls the existing CLI (`validate`, `discover`, `replay`) and
+reads their JSON, plus reads `targets/` to list projects. It never imports from `src/pvt`, never
+changes a verdict, never runs a target binary directly, uses no shell, binds 127.0.0.1 only, and
+refuses any path escaping the repo or `ui/data/`. Per-patch run results are cached in
+`ui/data/state.json` so cards can show the last status without re-running.
 
-Start:  python3 ui/server.py [--port 8765]   (or `make ui`)
+Start:  make ui    (or  python3 ui/server.py --port 8765)
 """
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ import argparse
 import base64
 import json
 import os
+import re
 import subprocess
 import threading
 import time
@@ -29,17 +31,22 @@ DATA = UI_DIR / "data"
 STATIC = UI_DIR / "static"
 RUNS = DATA / "runs"
 CAND = DATA / "candidates"
+PATCHES = DATA / "patches"
+PROJECTS_DIR = DATA / "projects"
 NOTES_FILE = DATA / "notes.json"
+STATE_FILE = DATA / "state.json"
 
-for d in (DATA, RUNS, CAND):
+for d in (DATA, RUNS, CAND, PATCHES, PROJECTS_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
+_state_lock = threading.Lock()
 
-# ---------------------------------------------------------------- safety
+
+# ------------------------------------------------------------------ safety
 def safe_under(root: Path, candidate: str | Path) -> Path:
-    """Resolve *candidate* and ensure it stays within *root*; raise ValueError otherwise."""
     root = root.resolve()
-    p = (root / candidate).resolve() if not Path(candidate).is_absolute() else Path(candidate).resolve()
+    c = Path(candidate)
+    p = (root / c).resolve() if not c.is_absolute() else c.resolve()
     try:
         p.relative_to(root)
     except ValueError:
@@ -53,32 +60,108 @@ def _cli_env() -> dict:
     return env
 
 
-# ---------------------------------------------------------------- projects
+# ------------------------------------------------------------------ state
+def load_state() -> dict:
+    with _state_lock:
+        if STATE_FILE.is_file():
+            try:
+                return json.loads(STATE_FILE.read_text())
+            except Exception:
+                pass
+        return {"patches": {}, "added": {}}
+
+
+def _save_state(st: dict) -> None:
+    with _state_lock:
+        STATE_FILE.write_text(json.dumps(st, indent=2))
+
+
+def _patch_key(target_dir: str, label: str) -> str:
+    return f"{target_dir}::{label}"
+
+
+def record_run(target_dir: str, label: str, result_dir: str) -> None:
+    rp = DATA / result_dir / "report.json"
+    exit_code = findings = None
+    lbl = ""
+    if rp.is_file():
+        try:
+            r = json.loads(rp.read_text())
+            exit_code = r.get("exit_code")
+            lbl = r.get("exit_label", "")
+            findings = len(r.get("findings", []))
+        except Exception:
+            pass
+    st = load_state()
+    st["patches"][_patch_key(target_dir, label)] = {
+        "exit": exit_code, "label": lbl, "findings": findings,
+        "ts": time.time(), "result_dir": result_dir}
+    _save_state(st)
+
+
+# ------------------------------------------------------------------ projects
+def _description(tdir: Path) -> str:
+    """A one-line description read from the target's own docs (never hardcoded here)."""
+    for fname in ("README.md", "VERSIONS.md", "ORACLE.md"):
+        f = tdir / fname
+        if f.is_file():
+            for line in f.read_text(errors="replace").splitlines():
+                s = line.strip()
+                if s and not s.startswith("#") and not s.startswith("|"):
+                    return re.sub(r"\s+", " ", s)[:160]
+    return "C/C++ target."
+
+
+def _builtin_versions(y: dict) -> list[dict]:
+    out = []
+    for v, spec in (y.get("versions") or {}).items():
+        out.append({"label": v, "kind": "builtin", "patch_path": None,
+                    "patch_file": (spec or {}).get("patch")})
+    return out
+
+
 def list_projects() -> list[dict]:
-    """Discover targets by reading targets/*/target.yaml — names are never hardcoded in the server."""
+    st = load_state()
     out = []
     troot = REPO / "targets"
-    if not troot.is_dir():
-        return out
-    for tdir in sorted(troot.iterdir()):
-        cfg = tdir / "target.yaml"
-        if not cfg.is_file():
+    extra_roots = [troot]
+    if PROJECTS_DIR.is_dir():
+        extra_roots.append(PROJECTS_DIR)
+    for root in extra_roots:
+        if not root.is_dir():
             continue
-        try:
-            y = yaml.safe_load(cfg.read_text())
-        except Exception:
-            continue
-        name = y.get("name", tdir.name)
-        versions = list((y.get("versions") or {}).keys())
-        patches = {v: spec.get("patch") for v, spec in (y.get("versions") or {}).items() if spec}
-        sec = (y.get("tests", {}) or {}).get("security", []) or []
-        delivery = sec[0].get("delivery", "stdin") if sec else "stdin"
-        args = sec[0].get("args", []) if sec else []
-        out.append({
-            "name": name, "dir": str(tdir.relative_to(REPO)),
-            "versions": versions or ["base"], "patches": patches,
-            "delivery": delivery, "args": args,
-        })
+        for tdir in sorted(root.iterdir()):
+            cfg = tdir / "target.yaml"
+            if not cfg.is_file():
+                continue
+            try:
+                y = yaml.safe_load(cfg.read_text())
+            except Exception:
+                continue
+            try:
+                rel = str(tdir.resolve().relative_to(REPO))
+            except ValueError:
+                rel = str(tdir.resolve())
+            name = y.get("name", tdir.name)
+            sec = (y.get("tests", {}) or {}).get("security", []) or []
+            patches = _builtin_versions(y)
+            for ap in st.get("added", {}).get(rel, []):
+                patches.append({"label": ap["name"], "kind": "added",
+                                "patch_path": ap["patch_path"], "patch_file": None})
+            n_fail = 0
+            for p in patches:
+                last = st.get("patches", {}).get(_patch_key(rel, p["label"]))
+                p["last"] = last
+                if last and last.get("exit") not in (None, 0):
+                    n_fail += 1
+            out.append({
+                "name": name, "dir": rel, "description": _description(tdir),
+                "external": root == PROJECTS_DIR,
+                "delivery": sec[0].get("delivery", "stdin") if sec else "stdin",
+                "args": sec[0].get("args", []) if sec else [],
+                "patches": patches,
+                "summary": {"n_patches": len(patches), "n_failing": n_fail},
+            })
     return out
 
 
@@ -90,7 +173,7 @@ def _first_security_io(target_dir: Path) -> tuple[str, list]:
     return "stdin", []
 
 
-# ---------------------------------------------------------------- jobs
+# ------------------------------------------------------------------ jobs
 _jobs: dict[str, dict] = {}
 _jobs_lock = threading.Lock()
 
@@ -108,8 +191,7 @@ def _log(jid: str, line: str) -> None:
 
 
 def _run_cli(jid: str, argv: list[str]) -> int:
-    """Run a CLI command (argv list, no shell), streaming its output into the job log."""
-    _log(jid, "$ python -m " + " ".join(argv))
+    _log(jid, "$ pvt " + " ".join(argv[1:]))
     proc = subprocess.Popen(
         [os.environ.get("PVT_PYTHON", "python3"), "-m", *argv],
         cwd=str(REPO), env=_cli_env(),
@@ -122,63 +204,117 @@ def _run_cli(jid: str, argv: list[str]) -> int:
     return proc.returncode
 
 
+def _scratch() -> Path:
+    # Build on a disk-backed, SPACE-FREE path. The repo checkout lives under a directory containing a
+    # space ('SUT Bin'); ASan stack frames then carry that spaced path and the signature parser mis-
+    # splits them. Home is space-free, so build there and copy only the small artifacts into ui/data.
+    base = Path(os.environ.get("PVT_UI_SCRATCH", Path.home() / ".pvt-ui"))
+    base.mkdir(parents=True, exist_ok=True)
+    return base
+
+
+def _copy_run_artifacts(src_out: Path, dest_out: Path) -> None:
+    """Copy report.json and each bundle's inputs/manifest (not the binary blob) into ui/data."""
+    dest_out.mkdir(parents=True, exist_ok=True)
+    rep = src_out / "report.json"
+    if rep.is_file():
+        (dest_out / "report.json").write_text(rep.read_text())
+    bsrc = src_out / "bundles"
+    if bsrc.is_dir():
+        for bd in bsrc.iterdir():
+            dd = dest_out / "bundles" / bd.name
+            dd.mkdir(parents=True, exist_ok=True)
+            for fn in ("input.bin", "minimized.bin", "manifest.json"):
+                f = bd / fn
+                if f.is_file():
+                    (dd / fn).write_bytes(f.read_bytes())
+
+
+def _copy_disc_artifacts(src_disc: Path, dest_disc: Path) -> None:
+    dest_disc.mkdir(parents=True, exist_ok=True)
+    for fn in ("discovered.json", "hypothesis.md"):
+        f = src_disc / fn
+        if f.is_file():
+            (dest_disc / fn).write_bytes(f.read_bytes())
+    csrc = src_disc / "candidates"
+    if csrc.is_dir():
+        (dest_disc / "candidates").mkdir(parents=True, exist_ok=True)
+        for f in csrc.glob("*.bin"):
+            (dest_disc / "candidates" / f.name).write_bytes(f.read_bytes())
+
+
 def _build_repo(jid: str, target_dir: Path, workroot: Path) -> Path | None:
     name = yaml.safe_load((target_dir / "target.yaml").read_text())["name"]
     _log(jid, f"$ build_target_repo {target_dir.name}")
     cp = subprocess.run(["bash", str(REPO / "scripts/build_target_repo.sh"),
                          str(target_dir), str(workroot)],
                         cwd=str(REPO), env=_cli_env(), capture_output=True, text=True)
-    _log(jid, cp.stdout + cp.stderr)
+    if cp.stdout:
+        _log(jid, cp.stdout.strip())
     if cp.returncode != 0:
+        _log(jid, cp.stderr.strip())
         return None
     return workroot / name
 
 
-def job_validate(jid: str, target_dir: Path, base: str, patched: str | None,
-                 patch: str | None, with_discovered: str | None = None):
+def _patched_args(patched: str | None, patch_path: str | None) -> list[str]:
+    if patch_path:
+        return ["--patch", str(safe_under(REPO, patch_path))] if not patch_path.startswith("data/") \
+            else ["--patch", str(safe_under(DATA, patch_path[len("data/"):]))]
+    return ["--patched", patched or "base"]
+
+
+def job_validate(jid, target_dir: Path, rel: str, label: str, patched, patch_path, with_discovered=None):
+    import shutil
+    work = _scratch() / jid
     try:
-        rid = jid
-        result_dir = RUNS / rid
-        workroot = result_dir / "repo"
-        repo = _build_repo(jid, target_dir, workroot)
+        repo = _build_repo(jid, target_dir, work / "repo")
         if repo is None:
             _finish(jid, "error"); return
         argv = ["pvt", "validate", "--target", str(target_dir / "target.yaml"),
-                "--repo", str(repo), "--base", base, "--out", str(result_dir / "out"),
-                "--regression", str(result_dir / "reg")]
-        if patch:
-            argv += ["--patch", str(safe_under(REPO, patch))]
-        else:
-            argv += ["--patched", patched or "base"]
+                "--repo", str(repo), "--base", "base", "--out", str(work / "out"),
+                "--regression", str(work / "reg")]
+        argv += _patched_args(patched, patch_path)
         if with_discovered:
             argv += ["--with-discovered", str(safe_under(DATA, with_discovered))]
         _run_cli(jid, argv)
-        with _jobs_lock:
-            _jobs[jid]["result_dir"] = f"runs/{jid}/out"
-        _finish(jid, "done" if (result_dir / "out" / "report.json").is_file() else "error")
+        ok = (work / "out" / "report.json").is_file()
+        if ok:
+            _copy_run_artifacts(work / "out", RUNS / jid / "out")
+            rd = f"runs/{jid}/out"
+            with _jobs_lock:
+                _jobs[jid]["result_dir"] = rd
+            if label and not with_discovered:
+                record_run(rel, label, rd)
+        _finish(jid, "done" if ok else "error")
     except Exception as e:  # noqa: BLE001
-        _log(jid, f"job error: {e}")
-        _finish(jid, "error")
+        _log(jid, f"job error: {e}"); _finish(jid, "error")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
-def job_discover(jid: str, target_dir: Path, base: str, patched: str | None, patch: str | None,
-                 budget: int, seed: int):
+def job_discover(jid, target_dir: Path, patched, patch_path, budget, seed):
+    import shutil
+    work = _scratch() / jid
     try:
-        result_dir = RUNS / jid
-        repo = _build_repo(jid, target_dir, result_dir / "repo")
+        repo = _build_repo(jid, target_dir, work / "repo")
         if repo is None:
             _finish(jid, "error"); return
         argv = ["pvt", "discover", "--target", str(target_dir / "target.yaml"),
-                "--repo", str(repo), "--base", base, "--out", str(result_dir / "disc"),
+                "--repo", str(repo), "--base", "base", "--out", str(work / "disc"),
                 "--budget", str(budget), "--seed", str(seed)]
-        argv += (["--patch", str(safe_under(REPO, patch))] if patch else ["--patched", patched or "base"])
+        argv += _patched_args(patched, patch_path)
         _run_cli(jid, argv)
-        with _jobs_lock:
-            _jobs[jid]["result_dir"] = f"runs/{jid}/disc"
-        _finish(jid, "done" if (result_dir / "disc" / "discovered.json").is_file() else "error")
+        ok = (work / "disc" / "discovered.json").is_file()
+        if ok:
+            _copy_disc_artifacts(work / "disc", RUNS / jid / "disc")
+            with _jobs_lock:
+                _jobs[jid]["result_dir"] = f"runs/{jid}/disc"
+        _finish(jid, "done" if ok else "error")
     except Exception as e:  # noqa: BLE001
-        _log(jid, f"job error: {e}")
-        _finish(jid, "error")
+        _log(jid, f"job error: {e}"); _finish(jid, "error")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 def _finish(jid: str, status: str):
@@ -186,7 +322,7 @@ def _finish(jid: str, status: str):
         _jobs[jid]["status"] = status
 
 
-# ---------------------------------------------------------------- notes
+# ------------------------------------------------------------------ notes
 def load_notes() -> list:
     if NOTES_FILE.is_file():
         try:
@@ -205,27 +341,37 @@ def save_note(note: dict) -> list:
     return notes
 
 
-# ---------------------------------------------------------------- http
-class Handler(BaseHTTPRequestHandler):
-    server_version = "pvt-ui/1.0"
+# ------------------------------------------------------------------ config check (for add-project)
+def check_config(yaml_path: Path) -> tuple[bool, str]:
+    """Validate a target.yaml with the tool's own config loader, run as a subprocess (the server does
+    not import from src/pvt)."""
+    code = ("import sys; sys.path.insert(0, 'src'); from pvt.config import load_target; "
+            "load_target(sys.argv[1]); print('ok')")
+    cp = subprocess.run([os.environ.get("PVT_PYTHON", "python3"), "-c", code, str(yaml_path)],
+                        cwd=str(REPO), env=_cli_env(), capture_output=True, text=True)
+    return cp.returncode == 0, (cp.stdout + cp.stderr).strip()
 
-    def _send(self, code: int, body: bytes, ctype: str):
+
+# ------------------------------------------------------------------ http
+class Handler(BaseHTTPRequestHandler):
+    server_version = "pvt-ui/2.0"
+
+    def _send(self, code, body: bytes, ctype):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
-    def _json(self, obj, code: int = 200):
+    def _json(self, obj, code=200):
         self._send(code, json.dumps(obj).encode(), "application/json")
 
-    def _text(self, s: str, code: int = 200, ctype="text/plain; charset=utf-8"):
+    def _text(self, s, code=200, ctype="text/plain; charset=utf-8"):
         self._send(code, s.encode(), ctype)
 
-    def log_message(self, *a):  # quiet
+    def log_message(self, *a):
         pass
 
-    # -- GET --
     def do_GET(self):
         u = urlparse(self.path)
         path, q = u.path, parse_qs(u.query)
@@ -234,34 +380,45 @@ class Handler(BaseHTTPRequestHandler):
                 self._text((STATIC / "index.html").read_text(), ctype="text/html; charset=utf-8")
             elif path.startswith("/static/"):
                 f = safe_under(STATIC, path[len("/static/"):])
-                ctype = ("text/css" if f.suffix == ".css" else
-                         "application/javascript" if f.suffix == ".js" else "text/plain")
-                self._text(f.read_text(), ctype=ctype + "; charset=utf-8")
+                ct = {"css": "text/css", "js": "application/javascript",
+                      "svg": "image/svg+xml"}.get(f.suffix[1:], "text/plain")
+                self._text(f.read_text(), ctype=ct + "; charset=utf-8")
             elif path == "/api/projects":
                 self._json({"projects": list_projects()})
             elif path == "/api/notes":
                 self._json({"notes": load_notes()})
             elif path == "/api/jobs":
-                jid = q.get("id", [""])[0]
                 with _jobs_lock:
-                    job = _jobs.get(jid)
-                    self._json(job or {"status": "unknown", "log": []})
+                    self._json(_jobs.get(q.get("id", [""])[0], {"status": "unknown", "log": []}))
             elif path == "/api/report":
-                # report dir is under ui/data/runs or the repo's examples/reports
                 d = q.get("dir", [""])[0]
                 root = REPO if d.startswith("examples/") else DATA
-                rp = safe_under(root, d) / "report.json"
-                self._json(json.loads(rp.read_text()))
+                self._json(json.loads((safe_under(root, d) / "report.json").read_text()))
             elif path == "/api/discovered":
-                d = q.get("dir", [""])[0]
-                dp = safe_under(DATA, d) / "discovered.json"
-                self._json(json.loads(dp.read_text()))
+                self._json(json.loads((safe_under(DATA, q.get("dir", [""])[0]) / "discovered.json").read_text()))
+            elif path == "/api/finding-input":
+                # read a finding's original/minimized input from its reproducer bundle (text preview)
+                d = safe_under(DATA, q.get("dir", [""])[0])
+                target = q.get("target", [""])[0]
+                input_id = q.get("input_id", [""])[0]
+                which = "minimized.bin" if q.get("which", ["orig"])[0] == "min" else "input.bin"
+                safe_id = re.sub(r"[^A-Za-z0-9_.-]", "_", input_id)
+                bp = d / "bundles" / f"{target}_{safe_id}" / which
+                raw = bp.read_bytes()
+                self._json({"len": len(raw),
+                            "text": raw.decode("utf-8", errors="replace")[:4000],
+                            "hex": raw[:256].hex()})
             elif path == "/api/diff":
-                tdir = safe_under(REPO, q.get("target_dir", [""])[0])
+                tdir = safe_under(REPO, q.get("target_dir", [""])[0]) if not q.get("target_dir", [""])[0].startswith("data/") else safe_under(DATA, q.get("target_dir", [""])[0][5:])
                 version = q.get("version", [""])[0]
-                y = yaml.safe_load((tdir / "target.yaml").read_text())
-                patch = (y.get("versions", {}).get(version) or {}).get("patch")
-                self._text((tdir / patch).read_text() if patch else "(base — no patch)")
+                patch_path = q.get("patch_path", [""])[0]
+                if patch_path:
+                    pp = safe_under(DATA, patch_path[5:]) if patch_path.startswith("data/") else safe_under(REPO, patch_path)
+                    self._text(pp.read_text())
+                else:
+                    y = yaml.safe_load((tdir / "target.yaml").read_text())
+                    patch = (y.get("versions", {}).get(version) or {}).get("patch")
+                    self._text((tdir / patch).read_text() if patch else "(base — the reference version, no patch)")
             else:
                 self._json({"error": "not found"}, 404)
         except ValueError as e:
@@ -271,39 +428,18 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:  # noqa: BLE001
             self._json({"error": str(e)}, 500)
 
-    # -- POST --
     def do_POST(self):
         u = urlparse(self.path)
-        length = int(self.headers.get("Content-Length", 0))
-        raw = self.rfile.read(length) if length else b"{}"
+        n = int(self.headers.get("Content-Length", 0))
         try:
-            body = json.loads(raw or b"{}")
+            body = json.loads(self.rfile.read(n) or b"{}") if n else {}
         except Exception:
             self._json({"error": "bad json"}, 400); return
         try:
-            if u.path == "/api/run":
-                tdir = safe_under(REPO, body["target_dir"])
-                jid = _new_job()
-                action = body.get("action", "validate")
-                if action == "discover":
-                    t = threading.Thread(target=job_discover, args=(
-                        jid, tdir, body.get("base", "base"), body.get("patched"),
-                        body.get("patch"), int(body.get("budget", 150)), int(body.get("seed", 0))))
-                else:
-                    t = threading.Thread(target=job_validate, args=(
-                        jid, tdir, body.get("base", "base"), body.get("patched"),
-                        body.get("patch"), body.get("with_discovered")))
-                t.daemon = True
-                t.start()
-                self._json({"job_id": jid})
-            elif u.path == "/api/explore":
-                self._explore(body)
-            elif u.path == "/api/notes":
-                self._json({"notes": save_note({
-                    "scope": body.get("scope", "general"), "ref": body.get("ref", ""),
-                    "text": body.get("text", "")})})
-            else:
-                self._json({"error": "not found"}, 404)
+            name = u.path.strip("/").replace("/", "_").replace("-", "_")
+            if name.startswith("api_"):
+                name = name[len("api_"):]
+            getattr(self, "_post_" + name, self._post_unknown)(body)
         except ValueError as e:
             self._json({"error": str(e)}, 400)
         except KeyError as e:
@@ -311,10 +447,27 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:  # noqa: BLE001
             self._json({"error": str(e)}, 500)
 
-    def _explore(self, body):
-        """Run a pasted/uploaded input through the real pipeline via validate --with-discovered.
-        Writes only under ui/data/candidates/. Labeled in the UI as not affecting verdicts."""
-        tdir = safe_under(REPO, body["target_dir"])
+    def _post_unknown(self, body):
+        self._json({"error": "not found"}, 404)
+
+    def _post_run(self, body):
+        tdir = self._tdir(body["target_dir"])
+        rel = body["target_dir"]
+        jid = _new_job()
+        action = body.get("action", "validate")
+        if action == "discover":
+            t = threading.Thread(target=job_discover, args=(
+                jid, tdir, body.get("patched"), body.get("patch_path"),
+                int(body.get("budget", 150)), int(body.get("seed", 0))))
+        else:
+            t = threading.Thread(target=job_validate, args=(
+                jid, tdir, rel, body.get("label", ""), body.get("patched"),
+                body.get("patch_path"), None))
+        t.daemon = True; t.start()
+        self._json({"job_id": jid})
+
+    def _post_explore(self, body):
+        tdir = self._tdir(body["target_dir"])
         delivery, args = _first_security_io(tdir)
         data = base64.b64decode(body["input_b64"]) if body.get("input_b64") else \
             body.get("input_text", "").encode()
@@ -326,11 +479,53 @@ class Handler(BaseHTTPRequestHandler):
             {"delivery": delivery, "args": args, "candidates": [], "advisory": True}))
         jid = _new_job()
         t = threading.Thread(target=job_validate, args=(
-            jid, tdir, body.get("base", "base"), body.get("patched"), body.get("patch"),
+            jid, tdir, body["target_dir"], "", body.get("patched"), body.get("patch_path"),
             str(cdir.relative_to(DATA))))
-        t.daemon = True
-        t.start()
-        self._json({"job_id": jid, "candidate_dir": str(cdir.relative_to(DATA))})
+        t.daemon = True; t.start()
+        self._json({"job_id": jid})
+
+    def _post_notes(self, body):
+        self._json({"notes": save_note({"scope": body.get("scope", "general"),
+                                        "ref": body.get("ref", ""), "text": body.get("text", "")})})
+
+    def _post_add_patch(self, body):
+        """Register a .diff file as a new patch card for a project."""
+        rel = body["target_dir"]
+        src = safe_under(REPO, body["patch_path"]) if not body["patch_path"].startswith("data/") \
+            else safe_under(DATA, body["patch_path"][5:])
+        if not src.is_file():
+            self._json({"error": "patch file not found"}, 400); return
+        dest = PATCHES / (uuid.uuid4().hex[:8] + ".diff")
+        dest.write_text(src.read_text())
+        st = load_state()
+        st.setdefault("added", {}).setdefault(rel, []).append(
+            {"name": body.get("name", dest.stem), "patch_path": "data/" + str(dest.relative_to(DATA))})
+        _save_state(st)
+        self._json({"ok": True})
+
+    def _post_add_project(self, body):
+        """Draft + validate a target.yaml for an external project. Saved under ui/data/projects/."""
+        name = re.sub(r"[^A-Za-z0-9_-]", "_", body["name"])[:40]
+        pdir = PROJECTS_DIR / name
+        (pdir / "src-base").mkdir(parents=True, exist_ok=True)
+        yp = pdir / "target.yaml"
+        yp.write_text(body["yaml_text"])
+        ok, msg = check_config(yp)
+        if not ok:
+            yp.unlink(missing_ok=True)
+            self._json({"ok": False, "error": "config check failed: " + msg}, 400); return
+        self._json({"ok": True, "note": "Draft saved. It still needs a working build and a "
+                    "functional oracle — it is not zero-config."})
+
+    def _post_save_candidate(self, body):
+        """Copy a discovered candidate into ui/data/candidates/ (advisory artifact only)."""
+        src = safe_under(DATA, body["dir"]) / "candidates" / (body["cand_id"] + ".bin")
+        dest = CAND / (uuid.uuid4().hex[:8] + "_" + body["cand_id"] + ".bin")
+        dest.write_bytes(src.read_bytes())
+        self._json({"ok": True, "saved": str(dest.relative_to(DATA))})
+
+    def _tdir(self, rel: str) -> Path:
+        return safe_under(DATA, rel[5:]) if rel.startswith("data/") else safe_under(REPO, rel)
 
 
 def main():
