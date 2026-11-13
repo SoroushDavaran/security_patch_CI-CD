@@ -7,7 +7,8 @@ VENV      ?= .venv
 # `make test PVT_PY=python3` (e.g. inside the container, which installs the deps system-wide).
 PVT_PY    ?= $(VENV)/bin/python
 VPY        = $(PVT_PY)
-PYTHONPATH_SRC = PYTHONPATH=$(CURDIR)/src
+# Quote the path so a working directory containing spaces still works.
+PYTHONPATH_SRC = PYTHONPATH="$(CURDIR)/src"
 IMAGE     ?= pvt:latest
 
 .PHONY: help venv test unit integration e2e scenarios docker-build docker-test clean ui
