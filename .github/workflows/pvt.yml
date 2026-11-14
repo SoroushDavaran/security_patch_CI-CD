@@ -14,10 +14,10 @@ jobs:
       - name: Build the isolated image
         run: docker build -t pvt:ci .
 
-      - name: Unit + integration tests (offline, non-root)
+      - name: Full test suite (offline, non-root)
         run: |
           docker run --rm --network none --memory 4g --pids-limit 512 pvt:ci \
-            sh -lc 'make test PVT_PY=python3'
+            sh -lc 'python3 -m pytest tests -q'
 
       - name: Scenarios — validate every version and check exit codes (offline)
         run: |

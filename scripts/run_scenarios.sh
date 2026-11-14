@@ -34,7 +34,7 @@ fail=0
 copy_report() {   # $1=scenario name
   local name="$1"
   mkdir -p "$REPORTS/$name"
-  cp -f "$OUT/$name/report.json" "$OUT/$name/report.md" "$REPORTS/$name/" 2>/dev/null
+  cp -f "$OUT/$name/report.json" "$OUT/$name/report.md" "$REPORTS/$name/"
 }
 
 run() {   # target, repo, version, expected
@@ -43,11 +43,13 @@ run() {   # target, repo, version, expected
   "$PY" -m pvt validate --target "targets/$target/target.yaml" --repo "$repo" \
       --base base --patched "$version" --out "$OUT/$name" --regression "$REG" >"$OUT/$name.log" 2>&1
   local rc=$?
-  copy_report "$name"
-  if [ "$rc" -eq "$expected" ]; then
+  local report_ok=0
+  copy_report "$name" || report_ok=1
+  if [ "$rc" -eq "$expected" ] && [ "$report_ok" -eq 0 ]; then
     echo "PASS  $target base->$version : exit $rc"
   else
-    echo "FAIL  $target base->$version : exit $rc (expected $expected)  [see $OUT/$name.log]"
+    echo "FAIL  $target base->$version : exit $rc (expected $expected), report_ok=$report_ok [see $OUT/$name.log]"
+    tail -n 80 "$OUT/$name.log"
     fail=1
   fi
 }
@@ -62,14 +64,19 @@ done
 
 # Demonstrate corpus pickup (recsum, fast): a second correct run must still pass and read the corpus.
 if echo " $TARGETS " | grep -q " recsum "; then
-  bash scripts/build_target_repo.sh targets/recsum "$WORK" >/dev/null
+  bash scripts/build_target_repo.sh targets/recsum "$WORK" >/dev/null || { echo "repo build failed: recsum rerun"; exit 2; }
   "$PY" -m pvt validate --target targets/recsum/target.yaml --repo "$WORK/recsum" \
-      --base base --patched correct --out "$OUT/recsum_correct_rerun" --regression "$REG" >/dev/null 2>&1
-  copy_report "recsum_correct_rerun"
-  if grep -q '"source": "corpus"' "$OUT/recsum_correct_rerun/report.json" 2>/dev/null; then
+      --base base --patched correct --out "$OUT/recsum_correct_rerun" --regression "$REG" >"$OUT/recsum_correct_rerun.log" 2>&1
+  rerun_rc=$?
+  rerun_report_ok=0
+  copy_report "recsum_correct_rerun" || rerun_report_ok=1
+  if [ "$rerun_rc" -eq 0 ] && [ "$rerun_report_ok" -eq 0 ] && \
+      grep -q '"source": "corpus"' "$OUT/recsum_correct_rerun/report.json"; then
     echo "PASS  recsum corpus pickup on re-run"
   else
-    echo "FAIL  recsum corpus not picked up on re-run"; fail=1
+    echo "FAIL  recsum corpus re-run: exit $rerun_rc or corpus not picked up [see $OUT/recsum_correct_rerun.log]"
+    tail -n 80 "$OUT/recsum_correct_rerun.log"
+    fail=1
   fi
 fi
 
