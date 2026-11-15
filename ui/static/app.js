@@ -236,10 +236,17 @@ async function showReport(container, dir, project) {
 
   // Functional
   const funcB = el("div", "block"); funcB.innerHTML = `<h4>Functional / boundary / invalid</h4>`;
-  const ft = el("table"); ft.innerHTML = `<tr><th>test</th><th>kind</th><th>base</th><th>patched</th><th>result</th></tr>`;
-  (r.functional || []).forEach(x => ft.innerHTML += `<tr><td>${esc(x.id)}</td><td>${esc(x.kind)}</td>
-    <td>${x.base_pass ? "pass" : "fail"}</td><td>${x.patched_pass ? "pass" : "fail"}</td>
-    <td>${x.is_regression ? tagForStatus("FUNCTIONAL_REGRESSION") : (x.patched_pass ? "ok" : (x.base_pass ? "fail" : "base-fail"))}</td></tr>`);
+  const ft = el("table"); ft.innerHTML = `<tr><th>test</th><th>kind</th><th>build</th><th>base</th><th>patched</th><th>result</th></tr>`;
+  for (const test of r.functional || []) {
+    for (const [profile, result] of Object.entries(test.profiles || {release: test})) {
+      let label = result.base_pass && result.patched_pass ? "ok" : "fail";
+      if (result.complete === false) label = tagForStatus("INCONCLUSIVE");
+      if (result.is_regression) label = tagForStatus("FUNCTIONAL_REGRESSION");
+      ft.innerHTML += `<tr><td>${esc(test.id)}</td><td>${esc(test.kind)}</td><td>${esc(profile)}</td>
+        <td>${result.base_pass ? "pass" : "fail"}</td><td>${result.patched_pass ? "pass" : "fail"}</td>
+        <td>${label}</td></tr>`;
+    }
+  }
   funcB.appendChild(ft); container.appendChild(funcB);
 
   // Hardening
@@ -284,19 +291,20 @@ function renderFinding(f, report, dir, project) {
   const rp = f.replays || {}; const rpB = el("div", "block");
   rpB.innerHTML = `<h4>Replays (${(rp.replays || []).length})</h4><div class="small">${rp.flaky ? '<span class="flag-on">FLAKY</span>' : "stable across replays"}${rp.stable_signature ? " · " + esc(rp.stable_signature) : ""}</div>`;
   fb.appendChild(rpB);
-  // original vs minimized
-  const inB = el("div", "block"); inB.innerHTML = `<h4>Input: original ${f.original_len} → minimized ${f.minimized_len} bytes</h4>`;
-  const btn = el("button", "btn ghost", "show original vs minimized");
-  const pre = el("pre", "code"); pre.style.display = "none";
-  btn.onclick = async () => {
-    pre.style.display = "block"; pre.textContent = "loading…";
-    try {
-      const q = `dir=${encodeURIComponent(dir)}&target=${encodeURIComponent(report.target)}&input_id=${encodeURIComponent(f.input_id)}`;
-      const [o, m] = await Promise.all([api("/api/finding-input?" + q + "&which=orig"), api("/api/finding-input?" + q + "&which=min")]);
-      pre.textContent = `original (${o.len} bytes):\n${o.text}\n\nminimized (${m.len} bytes):\n${m.text}`;
-    } catch (e) { pre.textContent = "(bundle input unavailable: " + e.message + ")"; }
-  };
-  inB.append(btn, pre); fb.appendChild(inB);
+  if (f.bundle) {
+    const inB = el("div", "block"); inB.innerHTML = `<h4>Input: original ${f.original_len} → minimized ${f.minimized_len} bytes</h4>`;
+    const btn = el("button", "btn ghost", "show original vs minimized");
+    const pre = el("pre", "code"); pre.style.display = "none";
+    btn.onclick = async () => {
+      pre.style.display = "block"; pre.textContent = "loading…";
+      try {
+        const q = `dir=${encodeURIComponent(dir)}&target=${encodeURIComponent(report.target)}&input_id=${encodeURIComponent(f.input_id)}`;
+        const [o, m] = await Promise.all([api("/api/finding-input?" + q + "&which=orig"), api("/api/finding-input?" + q + "&which=min")]);
+        pre.textContent = `original (${o.len} bytes):\n${o.text}\n\nminimized (${m.len} bytes):\n${m.text}`;
+      } catch (e) { pre.textContent = "(bundle input unavailable: " + e.message + ")"; }
+    };
+    inB.append(btn, pre); fb.appendChild(inB);
+  }
   fr.appendChild(fb);
   fr.querySelector(".fhead").onclick = () => fr.classList.toggle("open");
   return fr;

@@ -44,11 +44,14 @@ class FunctionalResult:
     base_pass: bool
     patched_pass: bool
     detail: str = ""
+    profile: str = "release"
+    complete: bool = True
 
     @property
     def is_regression(self) -> bool:
         # A regression requires the base to have met the oracle and the patched to violate it.
-        return self.base_pass and not self.patched_pass
+        return (self.complete and self.kind in {"functional", "boundary"}
+                and self.base_pass and not self.patched_pass)
 
 
 @dataclass
@@ -148,6 +151,7 @@ def compute_verdict(
 
     confirmed_base = [f for f in base_findings if f.confirmed]
     confirmed_patched = [f for f in patched_findings if f.confirmed]
+    incomplete_patch_inputs = {f.input_id for f in patched_findings if not f.confirmed}
     base_sig = _dedup_by_signature(confirmed_base)
     patched_sig = _dedup_by_signature(confirmed_patched)
 
@@ -161,6 +165,10 @@ def compute_verdict(
             statuses.append(StatusItem(Status.INCOMPLETE_FIX, sig, patched_sig[sig].input_id,
                                        f"base error {sig} still confirmed on patched"))
             flags.security_failure = True
+        elif any(item.signature == sig and item.input_id in incomplete_patch_inputs
+                 for item in confirmed_base):
+            statuses.append(StatusItem(Status.INCONCLUSIVE, sig, f.input_id,
+                                       "a corresponding patched security check was inconclusive"))
         else:
             statuses.append(StatusItem(Status.FIXED, sig, f.input_id,
                                         f"base error {sig} not observed on patched within the tests"))
@@ -174,13 +182,16 @@ def compute_verdict(
 
     # Functional regressions.
     for fr in functional:
+        label = f"{fr.id} ({fr.profile})"
         if fr.is_regression:
             statuses.append(StatusItem(Status.FUNCTIONAL_REGRESSION, None, fr.id,
-                                        f"valid test {fr.id} passed on base, failed on patched"))
+                                        f"valid test {label} passed on base, failed on patched"))
             flags.functional_regression = True
-        elif not fr.base_pass:
-            # Pre-existing failure on base: report, not a regression.
-            reasons.append(f"test {fr.id} already fails on base (not a regression)")
+        elif not (fr.complete and fr.base_pass and fr.patched_pass):
+            detail = fr.detail or f"mandatory test {label} did not pass on both versions"
+            flags.inconclusive = True
+            statuses.append(StatusItem(Status.INCONCLUSIVE, None, fr.id, detail))
+            reasons.append(detail)
 
     # Inconclusive conditions.
     if not base_reproduced:
@@ -191,15 +202,18 @@ def compute_verdict(
     for f in base_findings:
         if not f.confirmed and f.detail:
             flags.inconclusive = True
-            reasons.append(f"unconfirmed base observation ({f.input_id}): {f.detail}")
+            detail = f"unconfirmed base observation ({f.input_id}): {f.detail}"
+            reasons.append(detail)
+            statuses.append(StatusItem(Status.INCONCLUSIVE, None, f.input_id, detail))
     for f in patched_findings:
-        if not f.confirmed and f.detail and f.input_id:
-            # An unclassified/flaky crash on patched is inconclusive, not a security failure.
-            if "clean" not in f.detail:
-                flags.inconclusive = True
-                reasons.append(f"unconfirmed patched observation ({f.input_id}): {f.detail}")
-    if inconclusive_reasons:
+        if not f.confirmed and f.detail:
+            flags.inconclusive = True
+            detail = f"unconfirmed patched observation ({f.input_id}): {f.detail}"
+            reasons.append(detail)
+            statuses.append(StatusItem(Status.INCONCLUSIVE, None, f.input_id, detail))
+    for detail in inconclusive_reasons or []:
         flags.inconclusive = True
+        statuses.append(StatusItem(Status.INCONCLUSIVE, None, None, detail))
 
     exit_code = exit_code_from_flags(flags)
     return VerdictResult(

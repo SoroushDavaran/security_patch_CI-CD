@@ -45,3 +45,10 @@ def test_json_roundtrips():
     rep = _minimal_report()
     s = report_mod.dump_json(rep)
     assert json.loads(s)["exit_code"] == 10
+
+
+def test_markdown_handles_build_failure_before_commit_resolution():
+    rep = _minimal_report()
+    rep["exit_code"] = 30
+    rep["inputs"].update(base_commit=None, patched_commit=None)
+    assert "Verdict: exit 30" in report_mod.render_markdown(rep)

@@ -134,9 +134,11 @@ See `targets/jq/` and `targets/recsum/` for worked examples, and `docs/DESIGN.md
 Top-level keys (see `docs/DESIGN.md §Report` for the full description):
 `tool_version`, `target`, `inputs` (repo, revisions, commit hashes, patch SHA-256),
 `environment`, `builds` (per version/profile: commit, binary SHA-256, compiler, flags),
-`test_runs` (every run, separated by version and build), `findings` (status, error type, mechanism,
+`test_runs` (security checks with termination, stdout, stderr, and classification per version and build),
+`findings` (status, error type, mechanism,
 termination, signature, replays, minimized length, bundle path, relation + evidence),
-`functional`, `hardening` (per property value + evidence, warnings, caveats),
+`functional` (oracle results and runtime observations for both profiles), `statuses`
+(independent verdict items), `hardening` (per property value + evidence, warnings, caveats),
 `flags` (the four independent flags), `exit_code`, `exit_label`, `reasons`.
 
 ## Repository layout

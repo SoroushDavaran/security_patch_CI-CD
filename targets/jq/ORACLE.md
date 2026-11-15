@@ -4,9 +4,9 @@ The functional-correctness criterion is defined **before** evaluation and indepe
 patched version's output (R4). It covers valid, boundary and invalid inputs: expected stdout and
 expected exit code. Sources below; none is "the patched version says so" or an LLM opinion.
 
-All tests are run on both versions, in both builds, with identical settings (R13). Expected stdout
-and exit codes are asserted on the **release** build (the functional reference); the sanitized build
-is used for error detection, not for redefining correct output.
+Tests run on both versions and in both builds with matching settings per profile (R13). Both
+profiles use the same expected stdout and exit codes. The sanitized profile also records runtime
+checker diagnostics.
 
 ## Reference sources
 - **jq 1.5 manual** (shipped `docs/`, and <https://stedolan.github.io/jq/manual/v1.5/>) defines the

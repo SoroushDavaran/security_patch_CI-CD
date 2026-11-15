@@ -53,6 +53,18 @@ class RunResult:
             return f"signal {self.signal_name}({self.signal_num})"
         return f"exit {self.exit_code}"
 
+    def as_dict(self) -> dict:
+        return {
+            "termination": self.summary(),
+            "exit_code": self.exit_code,
+            "signal_num": self.signal_num,
+            "signal_name": self.signal_name,
+            "timed_out": self.timed_out,
+            "rlimit_hit": self.rlimit_hit,
+            "stdout": self.stdout.decode(errors="replace"),
+            "stderr": self.stderr.decode(errors="replace"),
+        }
+
 
 def _preexec(cpu_sec: int, fsize_mb: int, as_mb: int | None):
     """Child-process setup: new session (own process group) + resource limits."""

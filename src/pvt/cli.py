@@ -18,13 +18,13 @@ from pathlib import Path
 
 from . import report as report_mod
 from .build import Builder, BuildError
-from .classify import classify
+from .classify import MECH_NONE, Classification, classify
 from .config import load_target, ConfigError, RunLimits
 from .correlate import parse_diff, correlate
 from .hardening import analyze as hardening_analyze, compare as hardening_compare, CAVEATS
 from .minimize import minimize
 from .repro import (run_replays, write_bundle, add_to_corpus, load_corpus, load_manifest)
-from .run import run_once, RunError
+from .run import run_once, RunError, RunResult
 from .verdict import (compute_verdict, Finding, FunctionalResult, EXIT_BUILD_CONFIG, EXIT_INCONCLUSIVE)
 
 
@@ -37,6 +37,9 @@ class InputSpec:
     input_bytes: bytes
     source: str            # "config" or "corpus"
     corpus_signature: str | None = None
+    expect_stdout: str | None = None
+    expect_exit: int | None = None
+    expect_stdout_regex: str | None = None
 
 
 def _sanitized_timeout(limits: RunLimits) -> float:
@@ -63,6 +66,55 @@ def _oracle_pass(run_result, tc) -> bool:
     if tc.expect_stdout_regex is not None and not re.search(tc.expect_stdout_regex, out):
         return False
     return True
+
+
+def _run_issue(run: RunResult, classification: Classification, *,
+               corroborated: bool = False) -> str | None:
+    if run.timed_out or run.rlimit_hit:
+        return f"run did not complete ({run.summary()})"
+    if classification.confirmed:
+        if classification.signature is None and not corroborated:
+            return "confirmed error has no comparable signature"
+    elif run.terminated_by_signal or classification.mechanism != MECH_NONE:
+        return classification.detail or run.summary()
+    return None
+
+
+def _profile_report(sanitized: tuple[RunResult, Classification],
+                    release: tuple[RunResult, Classification]) -> dict:
+    san_run, san_classification = sanitized
+    rel_run, rel_classification = release
+    return {
+        "sanitized": san_run.summary(),
+        "release": rel_run.summary(),
+        "classification": san_classification.as_dict(),
+        "profiles": {
+            "sanitized": {**san_run.as_dict(), "classification": san_classification.as_dict()},
+            "release": {**rel_run.as_dict(), "classification": rel_classification.as_dict()},
+        },
+    }
+
+
+def _security_run_issue(sanitized: tuple[RunResult, Classification],
+                        release: tuple[RunResult, Classification]) -> str | None:
+    san_run, san_classification = sanitized
+    rel_run, rel_classification = release
+    issue = _run_issue(san_run, san_classification)
+    if issue:
+        return f"sanitized: {issue}"
+    corroborated = (san_classification.confirmed
+                    and san_classification.error_type == rel_classification.error_type)
+    issue = _run_issue(rel_run, rel_classification, corroborated=corroborated)
+    return f"release: {issue}" if issue else None
+
+
+def _oracle_run(binary, spec, profile, limits, tc):
+    run, classification = _run(binary, spec, profile, limits)
+    issue = _run_issue(run, classification)
+    if not issue and classification.confirmed:
+        issue = f"runtime checker reported {classification.error_type}"
+    passed = not issue and _oracle_pass(run, tc)
+    return passed, issue, {**run.as_dict(), "classification": classification.as_dict()}
 
 
 def _diff_text(builder: Builder, base_commit: str, patched_commit: str) -> str:
@@ -116,7 +168,8 @@ def cmd_validate(args) -> int:
         specs.append(InputSpec(tc.id, tc.delivery, tc.args, tc.input_bytes, "config"))
     for ce in load_corpus(regression_root, cfg.name):
         specs.append(InputSpec(f"corpus:{ce.id}", ce.delivery, ce.args, ce.input_bytes,
-                               "corpus", ce.signature))
+                               "corpus", ce.signature, expect_stdout=ce.expect_patch_stdout,
+                               expect_exit=ce.expect_patch_exit))
     # Optional: advisory inputs from `pvt discover` (only when the user opts in). They run through the
     # exact same pipeline as any other security input; nothing about discover bypasses the verdict.
     if getattr(args, "with_discovered", None):
@@ -127,34 +180,44 @@ def cmd_validate(args) -> int:
     patched_findings: list[Finding] = []
     report_findings: list[dict] = []
     test_runs: list[dict] = []
-    reasons: list[str] = []
+    incomplete_checks: list[str] = []
 
     for spec in specs:
         b_r, b_c = _run(base_san, spec, "sanitized", limits)
-        br_r, _ = _run(base_rel, spec, "release", limits)
+        br_r, br_c = _run(base_rel, spec, "release", limits)
         p_r, p_c = _run(patched_san, spec, "sanitized", limits)
-        pr_r, _ = _run(patched_rel, spec, "release", limits)
+        pr_r, pr_c = _run(patched_rel, spec, "release", limits)
         test_runs.append({
             "input_id": spec.id, "source": spec.source,
-            "base": {"sanitized": b_r.summary(), "release": br_r.summary(),
-                     "classification": b_c.as_dict()},
-            "patched": {"sanitized": p_r.summary(), "release": pr_r.summary(),
-                        "classification": p_c.as_dict()},
+            "base": _profile_report((b_r, b_c), (br_r, br_c)),
+            "patched": _profile_report((p_r, p_c), (pr_r, pr_c)),
         })
+        base_issue = _security_run_issue((b_r, b_c), (br_r, br_c))
+        patched_issue = _security_run_issue((p_r, p_c), (pr_r, pr_c))
+        for issue, findings in ((base_issue, base_findings), (patched_issue, patched_findings)):
+            if issue:
+                findings.append(Finding("", "", "", spec.id, confirmed=False, detail=issue))
 
-        # Base finding: confirmed + stable across 3 replays (R14).
-        if b_c.confirmed and b_c.signature:
-            replays = run_replays(base_san, _spec_tc(spec), timeout_sec=_sanitized_timeout(limits),
-                                  cpu_sec=limits.cpu_sec, fsize_mb=limits.fsize_mb, rss_mb=limits.rss_mb)
-            if replays.flaky:
-                reasons.append(f"base error on {spec.id} is flaky across replays (inconclusive)")
-                base_findings.append(Finding(b_c.signature.key(), b_c.error_type or "", b_c.mechanism,
+        base_sig = b_c.signature.key() if b_c.confirmed and b_c.signature else None
+        patched_sig = p_c.signature.key() if p_c.confirmed and p_c.signature else None
+        base_replays = None
+        if base_sig:
+            base_replays = run_replays(
+                base_san, _spec_tc(spec), timeout_sec=_sanitized_timeout(limits),
+                cpu_sec=limits.cpu_sec, fsize_mb=limits.fsize_mb, rss_mb=limits.rss_mb)
+            if base_replays.stable_signature != base_sig:
+                base_findings.append(Finding(base_sig, b_c.error_type or "", b_c.mechanism,
                                              spec.id, confirmed=False, detail="flaky base error"))
-                continue
-            sig = b_c.signature.key()
-            # Does the patched version still reproduce this exact signature on this input?
-            patched_same = bool(p_c.confirmed and p_c.signature and p_c.signature.key() == sig)
-            differs = not patched_same
+                base_replays = None
+
+        if spec.corpus_signature and (not base_replays or base_sig != spec.corpus_signature):
+            incomplete_checks.append(f"{spec.id} did not reproduce its expected base signature")
+        if (spec.expect_stdout is not None or spec.expect_exit is not None) and not _oracle_pass(pr_r, spec):
+            incomplete_checks.append(f"{spec.id} did not meet its patched release expectation")
+
+        if base_replays:
+            sig = base_sig
+            differs = not patched_issue and patched_sig != sig
             rel = correlate(diff, b_r.asan_log + "\n" + b_r.ubsan_log, differs)
 
             # Minimize on the base sanitized build, then replay the minimized input.
@@ -170,7 +233,7 @@ def cmd_validate(args) -> int:
                          delivery=spec.delivery, args=spec.args, env=b_r.env,
                          classification=b_c, run_result=b_r,
                          original_input=spec.input_bytes, minimized_input=mres.minimized,
-                         replays=replays)
+                         replays=base_replays)
             # Grow the regression corpus (skip duplicates).
             add_to_corpus(regression_root, cfg.name, _safe(spec.id),
                           minimized_input=mres.minimized, signature=sig,
@@ -179,44 +242,76 @@ def cmd_validate(args) -> int:
             base_findings.append(Finding(sig, b_c.error_type or "", b_c.mechanism, spec.id, True))
             report_findings.append({
                 "input_id": spec.id, "signature": sig, "error_type": b_c.error_type,
+                "version": "base",
                 "mechanism": b_c.mechanism, "termination": b_r.summary(),
                 "relation": rel.as_dict(),
                 "original_len": len(spec.input_bytes), "minimized_len": len(mres.minimized),
-                "bundle": str(bundle), "replays": replays.as_dict(),
+                "bundle": str(bundle), "replays": base_replays.as_dict(),
                 "minimized_replays": min_replays.as_dict(),
                 "status": None,   # filled after verdict
             })
 
         # Patched finding: confirmed error on patched (for NEW_ISSUE / INCOMPLETE).
-        if p_c.confirmed and p_c.signature:
+        if patched_sig and (not base_sig or base_replays):
             p_replays = run_replays(patched_san, _spec_tc(spec), timeout_sec=_sanitized_timeout(limits),
                                     cpu_sec=limits.cpu_sec, fsize_mb=limits.fsize_mb, rss_mb=limits.rss_mb)
-            if p_replays.flaky:
-                patched_findings.append(Finding(p_c.signature.key(), p_c.error_type or "",
+            if p_replays.stable_signature != patched_sig:
+                patched_findings.append(Finding(patched_sig, p_c.error_type or "",
                                                 p_c.mechanism, spec.id, confirmed=False,
                                                 detail="flaky patched error"))
             else:
-                patched_findings.append(Finding(p_c.signature.key(), p_c.error_type or "",
+                patched_findings.append(Finding(patched_sig, p_c.error_type or "",
                                                 p_c.mechanism, spec.id, confirmed=True))
+                if not base_replays or base_sig != patched_sig:
+                    relation = correlate(diff, p_r.asan_log + "\n" + p_r.ubsan_log,
+                                         not base_issue and base_sig != patched_sig)
+                    report_findings.append({
+                        "input_id": spec.id, "version": "patched", "signature": patched_sig,
+                        "error_type": p_c.error_type, "mechanism": p_c.mechanism,
+                        "termination": p_r.summary(), "relation": relation.as_dict(),
+                        "replays": p_replays.as_dict(),
+                    })
 
-    # --- functional / boundary / invalid oracle on both versions (release build) ---
+    # --- functional / boundary / invalid oracle on corresponding builds ---
     functional_results: list[FunctionalResult] = []
     functional_report: list[dict] = []
     for tc in cfg.oracle_tests():
-        br, _ = _run(base_rel, _tc_spec(tc), "release", limits)
-        pr, _ = _run(patched_rel, _tc_spec(tc), "release", limits)
-        base_pass = _oracle_pass(br, tc)
-        patched_pass = _oracle_pass(pr, tc)
-        # Confirm a suspected regression over 3 replays to avoid a flaky false positive.
-        if base_pass and not patched_pass:
-            base_pass = all(_oracle_pass(_run(base_rel, _tc_spec(tc), "release", limits)[0], tc)
-                            for _ in range(3))
-            patched_pass = any(_oracle_pass(_run(patched_rel, _tc_spec(tc), "release", limits)[0], tc)
-                               for _ in range(3))
-        fr = FunctionalResult(tc.id, tc.kind, base_pass, patched_pass)
-        functional_results.append(fr)
-        functional_report.append({"id": tc.id, "kind": tc.kind, "base_pass": base_pass,
-                                   "patched_pass": patched_pass, "is_regression": fr.is_regression})
+        spec = _tc_spec(tc)
+        profiles = {}
+        for profile, base_binary, patched_binary in (
+            ("release", base_rel, patched_rel), ("sanitized", base_san, patched_san),
+        ):
+            base_pass, base_issue, base_result = _oracle_run(base_binary, spec, profile, limits, tc)
+            patched_pass, patched_issue, patched_result = _oracle_run(
+                patched_binary, spec, profile, limits, tc)
+            checks = {"base": [base_result], "patched": [patched_result]}
+            issues = [issue for issue in (base_issue, patched_issue) if issue]
+            if profile == "release" and tc.kind in {"functional", "boundary"} and (
+                base_pass and not patched_pass and not issues
+            ):
+                # Keep the confirmation runs for release behavior regressions.
+                base_rechecks = [_oracle_run(base_binary, spec, profile, limits, tc) for _ in range(3)]
+                patch_rechecks = [_oracle_run(patched_binary, spec, profile, limits, tc) for _ in range(3)]
+                checks["base"].extend(result for _, _, result in base_rechecks)
+                checks["patched"].extend(result for _, _, result in patch_rechecks)
+                base_pass = all(passed for passed, _, _ in base_rechecks)
+                patched_pass = any(passed for passed, _, _ in patch_rechecks)
+                issues.extend(issue for _, issue, _ in base_rechecks + patch_rechecks if issue)
+                if patched_pass or not base_pass:
+                    issues.append("oracle outcomes differed across runs")
+            detail = f"{tc.id} ({profile}): {', '.join(issues)}" if issues else ""
+            fr = FunctionalResult(tc.id, tc.kind, base_pass, patched_pass, detail,
+                                  profile=profile, complete=not issues)
+            functional_results.append(fr)
+            profiles[profile] = {"base_pass": base_pass, "patched_pass": patched_pass,
+                                 "is_regression": fr.is_regression, "complete": fr.complete,
+                                 "runs": checks}
+        functional_report.append({
+            "id": tc.id, "kind": tc.kind, "profiles": profiles,
+            "base_pass": all(result["base_pass"] for result in profiles.values()),
+            "patched_pass": all(result["patched_pass"] for result in profiles.values()),
+            "is_regression": any(result["is_regression"] for result in profiles.values()),
+        })
 
     # --- hardening on release builds ---
     hard_base = hardening_analyze(base_rel)
@@ -226,14 +321,13 @@ def cmd_validate(args) -> int:
         build_files = [f for f in diff.files if f.endswith((".mk", "Makefile", ".am", "configure", ".sh"))]
         if build_files:
             hard_warnings = [w + f" (build files changed: {', '.join(build_files)})" for w in hard_warnings]
-    hardening_incomplete = bool(hard_base.error or hard_patched.error)
-    if hardening_incomplete:
-        reasons.append("hardening check did not complete on one build")
+    if hard_base.error or hard_patched.error:
+        incomplete_checks.append("hardening check did not complete on one build")
 
     # --- verdict ---
     v = compute_verdict(base_findings=base_findings, patched_findings=patched_findings,
                         functional=functional_results,
-                        inconclusive_reasons=["hardening incomplete"] if hardening_incomplete else None)
+                        inconclusive_reasons=incomplete_checks)
     # Attach statuses back to report findings by signature.
     status_by_sig = {s.signature: s.status.value for s in v.statuses if s.signature}
     for rf in report_findings:
@@ -254,18 +348,19 @@ def cmd_validate(args) -> int:
         },
         "test_runs": test_runs,
         "findings": report_findings,
+        "statuses": v.as_dict()["statuses"],
         "functional": functional_report,
         "hardening": {"base": hard_base.as_dict(), "patched": hard_patched.as_dict(),
                       "warnings": hard_warnings, "caveats": CAVEATS},
         "flags": v.flags.as_dict(),
         "exit_code": v.exit_code,
         "exit_label": v.label,
-        "reasons": v.reasons + reasons,
+        "reasons": v.reasons,
     }
 
-    (out_dir / "report.json").write_text(report_mod.dump_json(report))
+    (out_dir / "report.json").write_text(report_mod.dump_json(report), encoding="utf-8")
     md = report_mod.render_markdown(report)
-    (out_dir / "report.md").write_text(md)
+    (out_dir / "report.md").write_text(md, encoding="utf-8")
     builder.cleanup()
     print(md)
     print(f"\n[pvt] report written to {out_dir/'report.json'} and {out_dir/'report.md'}")
@@ -324,14 +419,14 @@ def _fail_build(out_dir: Path, *, cfg_name: str, msg: str, extra: dict | None = 
     rep = {
         "tool_version": report_mod.TOOL_VERSION, "target": cfg_name,
         "inputs": extra or {}, "environment": {}, "builds": {}, "test_runs": [],
-        "findings": [], "functional": [], "hardening": {},
+        "findings": [], "statuses": [], "functional": [], "hardening": {},
         "flags": {"build_config_error": True, "security_failure": False,
                   "functional_regression": False, "inconclusive": False},
         "exit_code": EXIT_BUILD_CONFIG, "exit_label": "BUILD_OR_CONFIG_ERROR", "reasons": [msg],
     }
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "report.json").write_text(report_mod.dump_json(rep))
-    (out_dir / "report.md").write_text(report_mod.render_markdown(rep))
+    (out_dir / "report.json").write_text(report_mod.dump_json(rep), encoding="utf-8")
+    (out_dir / "report.md").write_text(report_mod.render_markdown(rep), encoding="utf-8")
     print(f"[pvt] BUILD_OR_CONFIG_ERROR (exit 30): {msg}", file=sys.stderr)
     return EXIT_BUILD_CONFIG
 
@@ -451,8 +546,13 @@ def main(argv=None) -> int:
         return args.func(args)
     except SystemExit:
         raise
-    except BaseException:  # noqa: BLE001 - any unhandled error is a tool error (exit 30)
+    except Exception as error:
         traceback.print_exc()
+        if args.func is cmd_validate:
+            try:
+                return _fail_build(Path(args.out), cfg_name=str(args.target), msg=str(error))
+            except OSError:
+                traceback.print_exc()
         print("[pvt] unhandled error -> BUILD_OR_CONFIG_ERROR (exit 30)", file=sys.stderr)
         return EXIT_BUILD_CONFIG
 

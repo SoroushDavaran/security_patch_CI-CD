@@ -71,12 +71,37 @@ def test_base_not_reproduced_is_inconclusive():
     assert not v.base_reproduced
 
 
-def test_preexisting_base_failure_not_counted_as_regression():
+def test_preexisting_base_failure_blocks_pass_without_counting_as_regression():
     v = compute_verdict(base_findings=[_bf()], patched_findings=[],
                         functional=[FunctionalResult("f1", "functional", False, False)])
-    # base already failed f1 -> not a regression; everything else fixed -> PASS
-    assert v.exit_code == EXIT_PASS
+    assert v.exit_code == EXIT_INCONCLUSIVE
     assert all(s.status != Status.FUNCTIONAL_REGRESSION for s in v.statuses)
+
+
+def test_incomplete_patched_check_does_not_claim_fix_for_matching_input():
+    finding = _bf()
+    observation = Finding("", "", "", finding.input_id, confirmed=False, detail="timeout")
+    v = compute_verdict(base_findings=[finding], patched_findings=[observation], functional=[])
+    assert v.exit_code == EXIT_INCONCLUSIVE
+    assert any(s.status == Status.INCONCLUSIVE and s.signature == finding.signature
+               for s in v.statuses)
+    assert all(s.status != Status.FIXED for s in v.statuses)
+
+
+def test_incomplete_functional_check_is_inconclusive():
+    v = compute_verdict(base_findings=[_bf()], patched_findings=[], functional=[
+        FunctionalResult("f1", "functional", True, False, profile="sanitized", complete=False),
+    ])
+    assert v.exit_code == EXIT_INCONCLUSIVE
+    assert not v.flags.functional_regression
+
+
+def test_invalid_input_oracle_failure_blocks_pass():
+    v = compute_verdict(base_findings=[_bf()], patched_findings=[], functional=[
+        FunctionalResult("invalid", "invalid", True, False),
+    ])
+    assert v.exit_code == EXIT_INCONCLUSIVE
+    assert not v.flags.functional_regression
 
 
 def test_build_error_dominates():

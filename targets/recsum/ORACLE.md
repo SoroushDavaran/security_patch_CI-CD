@@ -1,7 +1,8 @@
 # ORACLE — recsum target
 
 Functional criterion defined before evaluation, from the program specification in `README.md`
-(independent of any patched build). Expected stdout/exit asserted on the release build.
+(independent of any patched build). Both release and sanitized builds use the same expected stdout
+and exit codes.
 
 ## Reference source
 `targets/recsum/README.md` — input format, output format, exit codes.

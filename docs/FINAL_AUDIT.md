@@ -1,9 +1,9 @@
 # FINAL AUDIT (R1–R31)
 
-**Verdict: All R1–R31 verified from this run.** Every requirement below was checked by running a
-command now, from the current repository state (after the `discover` command and the rebuilt `ui/`),
-and pointing at the output it produced. Evidence is under `docs/evidence/` (the fresh captures for
-this run are in `docs/evidence/audit/`).
+This document records an earlier run from before the verdict and reporting corrections.
+The captures under `docs/evidence/audit/` demonstrate the scenarios exercised in that run.
+Later review identified gaps in mandatory-check handling, oracle coverage, and reporting
+for patched-only findings. The archived scenario results apply to the revision tested there.
 
 ## Problems found
 ### Follow-up cross-check against the original assignment text (added later)

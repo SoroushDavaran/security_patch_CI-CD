@@ -53,9 +53,11 @@ def render_markdown(report: dict) -> str:
     L.append("")
     L.append("## Versions")
     L.append(f"- repo: `{inp.get('repo','')}`")
-    L.append(f"- base: `{inp.get('base_rev','')}` → commit `{inp.get('base_commit','')[:12]}`")
+    base_commit = (inp.get("base_commit") or "")[:12]
+    L.append(f"- base: `{inp.get('base_rev','')}` → commit `{base_commit}`")
     patched_desc = inp.get("patched_rev") or inp.get("patch_file") or ""
-    L.append(f"- patched: `{patched_desc}` → commit `{inp.get('patched_commit','')[:12]}`")
+    patched_commit = (inp.get("patched_commit") or "")[:12]
+    L.append(f"- patched: `{patched_desc}` → commit `{patched_commit}`")
     if inp.get("patch_sha256"):
         L.append(f"- patch file SHA-256: `{inp['patch_sha256']}`")
 
@@ -84,9 +86,14 @@ def render_markdown(report: dict) -> str:
     L.append("## Functional / boundary / invalid tests")
     for fr in report.get("functional") or []:
         verdict = "regression" if fr.get("is_regression") else (
-            "ok" if fr.get("patched_pass") else ("base-fail" if not fr.get("base_pass") else "fail"))
+            "ok" if fr.get("base_pass") and fr.get("patched_pass") else "inconclusive")
         L.append(f"- `{fr['id']}` ({fr.get('kind')}): base={'pass' if fr.get('base_pass') else 'fail'}, "
                  f"patched={'pass' if fr.get('patched_pass') else 'fail'} → {verdict}")
+        for profile, result in fr.get("profiles", {}).items():
+            base = "pass" if result["base_pass"] else "fail"
+            patched = "pass" if result["patched_pass"] else "fail"
+            outcome = " (incomplete)" if not result["complete"] else ""
+            L.append(f"  - {profile}: base={base}, patched={patched}{outcome}")
 
     # Hardening
     L.append("")
