@@ -29,8 +29,11 @@ examples/reports/*.log
 work/
 
 
-# Ignore hidden files and directories
-.*
-!/.gitignore
+# Local, non-deliverable dotfiles (do NOT blanket-ignore all dotfiles — that would hide
+# .github/workflows, the CI pipeline, which is a required deliverable).
+.claude/
+.venv/
+.DS_Store
+
 # UI local state (runs, candidates, notes)
 ui/data/

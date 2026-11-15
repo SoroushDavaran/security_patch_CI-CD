@@ -6,6 +6,19 @@ and pointing at the output it produced. Evidence is under `docs/evidence/` (the 
 this run are in `docs/evidence/audit/`).
 
 ## Problems found
+### Follow-up cross-check against the original assignment text (added later)
+The original Persian assignment is now available as text (`docs/code_artifact.txt`) and was
+cross-checked directly (`docs/ASSIGNMENT_CROSSCHECK_FA.md`). The restatement in MASTER_PROMPT.md
+matched the original. **Two deliverables were effectively missing from the repository and are now
+fixed** (so an earlier "pass" on them was overstated — corrected here):
+1. **CI pipeline file not committed.** A `.*` rule in `.gitignore` was ignoring the whole `.github/`
+   directory, so `.github/workflows/pvt.yml` (R23, a required deliverable) was never tracked. The
+   `.gitignore` rule was fixed and the file committed.
+2. **No sample reproducer bundle committed.** Bundles were only produced at runtime. A self-contained
+   sample per target is now committed under `examples/bundles/` and verified with `pvt replay`
+   (REPRODUCED).
+
+### Test/behavior regressions
 **None this run.** Nothing regressed: the `discover` command and the rebuilt `ui/` did not break a
 test, change an exit code, or make the anti-hardcoding grep fail.
 - `make test` (unit + integration): **67 passed** (`docs/evidence/audit/make_test.txt`).
@@ -21,10 +34,10 @@ test, change an exit code, or make the anti-hardcoding grep fail.
 - Ran with `DEEPSEEK_API_KEY` **unset**; validation path makes no network calls
   (`docs/evidence/audit/offline_no_llm.txt`).
 
-> Note on the assignment PDF: `docs/assignment.pdf` cannot be text-extracted in this environment (the
-> reader reports it protected and no PDF tooling is installed; MASTER_PROMPT.md already records that it
-> "extracts badly"). Per MASTER_PROMPT.md, that file is the authoritative restatement of R1–R31 and is
-> what this audit checks against.
+> Note on the assignment text: `docs/assignment.pdf` is not text-extractable in this environment, but
+> the original Persian text is now available at `docs/code_artifact.txt` and was cross-checked bund-by-
+> bund in `docs/ASSIGNMENT_CROSSCHECK_FA.md`. MASTER_PROMPT.md (the restatement these R-numbers follow)
+> matched the original.
 
 ## Specific confirmations (requested)
 - Both targets: correct→0, incomplete→10, regression→20 — `scenarios_run.txt`.
@@ -54,7 +67,7 @@ test, change an exit code, or make the anti-hardcoding grep fail.
 | R11 | Per error: type/mechanism/termination | `classify.py:classify` | pytest tests/integration | pass | audit/make_test.txt | 8 crash classes covered |
 | R12 | Release vs sanitized separated | `build.py`, `report.py` | run_scenarios.sh | pass | examples/reports (builds, canary vs ASan) | — |
 | R13 | Documented test sets, identical settings | `target.yaml`, `ORACLE.md`, `config.RunLimits` | run_scenarios.sh | pass | audit/scenarios_run.txt | — |
-| R14 | Reproducer bundle, 3 replays, flaky | `repro.py` | pytest (test_replay_bundle) | pass | audit/pytest_full.txt; report findings.replays | — |
+| R14 | Reproducer bundle, 3 replays, flaky | `repro.py` | pvt replay examples/bundles/recsum/... | pass | examples/bundles/ (REPRODUCED); audit/pytest_full.txt | — |
 | R15 | Auto minimization, same-signature | `minimize.py:ddmin` | pytest test_minimize | pass | audit/make_test.txt; report original→minimized | bounded ddmin |
 | R16 | Corpus grown, used by later runs | `repro.py`; `cli.py` | run_scenarios.sh (corpus pickup) | pass | audit/scenarios_run.txt; regression/ | — |
 | R17 | NX/PIE/RELRO/canary on release | `hardening.py:analyze` | run_scenarios.sh; inspect report | pass | examples/reports/*/report.json (hardening) | cross-checked vs readelf at bring-up |
@@ -63,7 +76,7 @@ test, change an exit code, or make the anti-hardcoding grep fail.
 | R20 | CLI + JSON + Markdown | `cli.py`, `report.py` | run_scenarios.sh | pass | examples/reports/*/report.{json,md} | — |
 | R21 | Exit codes 0/10/20/30/40 | `verdict.py` | scenarios (0/10/20), unseen (30), test_verdict (40) | pass | audit/scenarios_run.txt, unseen_run.txt, pytest_full.txt | — |
 | R22 | Priority 30>10>20>40>0 | `verdict.py:exit_code_from_flags` | pytest test_verdict (16 combos) | pass | audit/pytest_full.txt | — |
-| R23 | Pipeline file runs the tool | `.github/workflows/pvt.yml` | ran its commands locally (make test + scenarios) | pass | audit/make_test.txt, scenarios_run.txt | GitHub CI not executed this session; commands run locally |
+| R23 | Pipeline file runs the tool | `.github/workflows/pvt.yml` (now committed; was git-ignored) | ran its commands locally (make test + scenarios) | pass | .github/workflows/pvt.yml; audit/make_test.txt, scenarios_run.txt | was previously ignored by `.gitignore`; fixed. GitHub CI not executed this session |
 | R24 | Two programs, ≥1 real | `targets/jq` (CVE-2015-8863), `targets/recsum` | run_scenarios.sh | pass | targets/*/VERSIONS.md; scenarios_run.txt | — |
 | R25 | Four versions each → 0/10/20 | `targets/*/patches/` | run_scenarios.sh | pass | audit/scenarios_run.txt | — |
 | R26 | Name-independence (commit or .diff) | `build.py:resolve_commit`; `cli.py` | run_unseen.sh (renamed), pytest test_renamed | pass | audit/unseen_run.txt, pytest_full.txt | — |

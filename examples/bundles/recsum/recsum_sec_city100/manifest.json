@@ -1,0 +1,57 @@
+{
+  "target": "recsum",
+  "test_id": "sec_city100",
+  "version": "base",
+  "commit": "ce0d965f720c54461f84234cb2ef73daafe3dd3d",
+  "binary_sha256": "00744ac3f1645f7b9f481194564fba223fc2e4dbbe7adf004959a6c6f06c2207",
+  "compiler": "clang",
+  "compiler_version": "Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "cflags": [
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=undefined",
+    "-fno-omit-frame-pointer",
+    "-g",
+    "-O1"
+  ],
+  "ldflags": [
+    "-fsanitize=address,undefined"
+  ],
+  "delivery": "file",
+  "args": [
+    "{INPUT}"
+  ],
+  "env": {
+    "PATH": "/usr/bin:/bin",
+    "LANG": "C",
+    "LC_ALL": "C",
+    "TZ": "UTC",
+    "HOME": "/tmp/pvt-run-0vly4b58",
+    "ASAN_OPTIONS": "abort_on_error=1:halt_on_error=1:symbolize=1:detect_leaks=0:hard_rss_limit_mb=2048:log_path=/tmp/pvt-run-0vly4b58/asan",
+    "UBSAN_OPTIONS": "print_stacktrace=1:halt_on_error=1:log_path=/tmp/pvt-run-0vly4b58/ubsan"
+  },
+  "error_type": "stack-buffer-overflow",
+  "mechanism": "asan",
+  "signature": "stack-buffer-overflow@copy_field@recsum.c",
+  "observed": "signal SIGABRT(6)",
+  "replays": {
+    "flaky": false,
+    "stable_signature": "stack-buffer-overflow@copy_field@recsum.c",
+    "replays": [
+      {
+        "signature": "stack-buffer-overflow@copy_field@recsum.c",
+        "termination": "signal SIGABRT(6)",
+        "confirmed": true
+      },
+      {
+        "signature": "stack-buffer-overflow@copy_field@recsum.c",
+        "termination": "signal SIGABRT(6)",
+        "confirmed": true
+      },
+      {
+        "signature": "stack-buffer-overflow@copy_field@recsum.c",
+        "termination": "signal SIGABRT(6)",
+        "confirmed": true
+      }
+    ]
+  }
+}

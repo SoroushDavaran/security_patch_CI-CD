@@ -1,0 +1,37 @@
+name: pvt
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test-and-scenarios:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the isolated image
+        run: docker build -t pvt:ci .
+
+      - name: Unit + integration tests (offline, non-root)
+        run: |
+          docker run --rm --network none --memory 4g --pids-limit 512 pvt:ci \
+            sh -lc 'make test PVT_PY=python3'
+
+      - name: Scenarios — validate every version and check exit codes (offline)
+        run: |
+          docker run --rm --network none --memory 4g --pids-limit 512 \
+            -v "${{ github.workspace }}/ci-out:/work/examples/reports" \
+            -v "${{ github.workspace }}/ci-reg:/work/regression" \
+            pvt:ci sh -lc 'make scenarios PVT_PY=python3'
+
+      - name: Upload reports and bundles
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pvt-reports
+          path: |
+            ci-out/**
+            ci-reg/**
+          if-no-files-found: ignore

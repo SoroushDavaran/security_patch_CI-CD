@@ -1,0 +1,58 @@
+{
+  "target": "jq",
+  "test_id": "sec_alt_768",
+  "version": "base",
+  "commit": "0894bd03a32c2646ea08b94709c33c940014c172",
+  "binary_sha256": "9263f45df693dec4e900603f7b022fa3386ef68d107396315442f19fad9ca895",
+  "compiler": "clang",
+  "compiler_version": "Ubuntu clang version 21.1.8 (6ubuntu1)",
+  "cflags": [
+    "-fsanitize=address,undefined",
+    "-fno-sanitize-recover=undefined",
+    "-fno-omit-frame-pointer",
+    "-g",
+    "-O1"
+  ],
+  "ldflags": [
+    "-fsanitize=address,undefined"
+  ],
+  "delivery": "stdin",
+  "args": [
+    "-c",
+    "."
+  ],
+  "env": {
+    "PATH": "/usr/bin:/bin",
+    "LANG": "C",
+    "LC_ALL": "C",
+    "TZ": "UTC",
+    "HOME": "/tmp/pvt-run-i1qb2t5a",
+    "ASAN_OPTIONS": "abort_on_error=1:halt_on_error=1:symbolize=1:detect_leaks=0:hard_rss_limit_mb=2048:log_path=/tmp/pvt-run-i1qb2t5a/asan",
+    "UBSAN_OPTIONS": "print_stacktrace=1:halt_on_error=1:log_path=/tmp/pvt-run-i1qb2t5a/ubsan"
+  },
+  "error_type": "heap-buffer-overflow",
+  "mechanism": "asan",
+  "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+  "observed": "signal SIGABRT(6)",
+  "replays": {
+    "flaky": false,
+    "stable_signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+    "replays": [
+      {
+        "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+        "termination": "signal SIGABRT(6)",
+        "confirmed": true
+      },
+      {
+        "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+        "termination": "signal SIGABRT(6)",
+        "confirmed": true
+      },
+      {
+        "signature": "heap-buffer-overflow@check_literal@jv_parse.c",
+        "termination": "signal SIGABRT(6)",
+        "confirmed": true
+      }
+    ]
+  }
+}
