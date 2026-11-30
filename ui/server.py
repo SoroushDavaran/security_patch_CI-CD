@@ -108,7 +108,8 @@ def _description(tdir: Path) -> str:
             for line in f.read_text(errors="replace").splitlines():
                 s = line.strip()
                 if s and not s.startswith("#") and not s.startswith("|"):
-                    return re.sub(r"\s+", " ", s)[:160]
+                    s = re.sub(r"[`*]", "", s)
+                    return re.sub(r"\s+", " ", s)[:120]
     return "C/C++ target."
 
 
@@ -151,6 +152,17 @@ def list_projects() -> list[dict]:
             n_fail = 0
             for p in patches:
                 last = st.get("patches", {}).get(_patch_key(rel, p["label"]))
+                if last is None:
+                    sample = REPO / "examples" / "reports" / f"{name}_{p['label']}" / "report.json"
+                    if sample.is_file():
+                        try:
+                            report = json.loads(sample.read_text())
+                            last = {"exit": report.get("exit_code"),
+                                    "findings": len(report.get("findings", [])),
+                                    "result_dir": f"examples/reports/{name}_{p['label']}",
+                                    "sample": True}
+                        except (OSError, ValueError):
+                            pass
                 p["last"] = last
                 if last and last.get("exit") not in (None, 0):
                     n_fail += 1
@@ -163,6 +175,31 @@ def list_projects() -> list[dict]:
                 "summary": {"n_patches": len(patches), "n_failing": n_fail},
             })
     return out
+
+
+def list_reports() -> list[dict]:
+    """Reports available to the presentation UI, including checked-in examples."""
+    reports = []
+    for root, prefix in ((REPO / "examples" / "reports", "examples/reports"),
+                         (RUNS, "runs")):
+        if not root.is_dir():
+            continue
+        for report_path in root.glob("*/report.json") if prefix.startswith("examples") else root.glob("*/out/report.json"):
+            try:
+                report = json.loads(report_path.read_text())
+                relative = report_path.parent.relative_to(root).as_posix()
+                label = report_path.parent.name if prefix.startswith("examples") else report.get("inputs", {}).get("patched_rev") or report_path.parent.parent.name
+                if label.startswith(report.get("target", "") + "_"):
+                    label = label[len(report["target"]) + 1:]
+                reports.append({"dir": f"{prefix}/{relative}",
+                                "target": report.get("target", "unknown"),
+                                "label": label,
+                                "exit": report.get("exit_code"),
+                                "findings": len(report.get("findings", [])),
+                                "sample": prefix.startswith("examples")})
+            except (OSError, ValueError):
+                continue
+    return sorted(reports, key=lambda item: (item["target"], item["label"], item["dir"]))
 
 
 def _first_security_io(target_dir: Path) -> tuple[str, list]:
@@ -377,14 +414,16 @@ class Handler(BaseHTTPRequestHandler):
         path, q = u.path, parse_qs(u.query)
         try:
             if path == "/":
-                self._text((STATIC / "index.html").read_text(), ctype="text/html; charset=utf-8")
+                self._text((STATIC / "index.html").read_text(encoding="utf-8"), ctype="text/html; charset=utf-8")
             elif path.startswith("/static/"):
                 f = safe_under(STATIC, path[len("/static/"):])
                 ct = {"css": "text/css", "js": "application/javascript",
                       "svg": "image/svg+xml"}.get(f.suffix[1:], "text/plain")
-                self._text(f.read_text(), ctype=ct + "; charset=utf-8")
+                self._text(f.read_text(encoding="utf-8"), ctype=ct + "; charset=utf-8")
             elif path == "/api/projects":
                 self._json({"projects": list_projects()})
+            elif path == "/api/runs":
+                self._json({"runs": list_reports()})
             elif path == "/api/notes":
                 self._json({"notes": load_notes()})
             elif path == "/api/jobs":

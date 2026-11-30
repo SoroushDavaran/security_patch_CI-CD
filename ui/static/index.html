@@ -3,32 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>pvt workbench</title>
+<title>PVT · Patch validation</title>
 <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
 <header>
   <div class="brand">
-    <h1>pvt workbench</h1>
-    <p>read, run and compare patch validations — never changes a verdict</p>
-  </div>
-  <div class="legend" id="legend">
-    <span class="lbl">status:</span>
-    <span class="tag pass">PASS / fixed</span>
-    <span class="tag vuln">vuln remains / new issue</span>
-    <span class="tag reg">functional regression</span>
-    <span class="tag build">build/config error</span>
-    <span class="tag incon">inconclusive</span>
-    <span class="tag notrun">not run</span>
+    <h1>PVT <span>Patch validation</span></h1>
+    <p>Security findings, functional behavior and build evidence</p>
   </div>
   <div class="spacer"></div>
+  <a class="hbtn" href="#projects">Projects</a>
+  <a class="hbtn" href="#runLibrary">Reports</a>
   <button class="hbtn" id="btnCompare">Compare</button>
   <button class="hbtn" id="btnNotes">Notes</button>
   <button class="hbtn" id="btnAddProject">Add project</button>
   <button class="hbtn" id="btnTheme" title="Toggle light / dark">◐</button>
 </header>
 
-<main id="projects"><p class="muted">Loading projects…</p></main>
+<main>
+  <section class="intro">
+    <div><span class="eyebrow">VALIDATION WORKSPACE</span><h2>Patch evidence, in one place.</h2>
+      <p>Open a patch to inspect its verdict, security traces, test runs and binary hardening.</p></div>
+    <div class="overview" id="overview" aria-live="polite"></div>
+  </section>
+  <section id="projects"><div class="section-title"><h2>Projects</h2><p>Choose a target and patch to run or review.</p></div><div id="projectList"><p class="muted">Loading projects…</p></div></section>
+  <section id="runLibrary"><div class="section-title"><h2>Report library</h2><p>Saved validations and bundled examples.</p></div><div id="runList" class="run-list"></div></section>
+</main>
+
+<!-- Compare overlay -->
+<div class="overlay" id="reportOverlay">
+  <div class="sheet report-sheet">
+    <div class="row report-heading"><h2 id="reportTitle">Validation report</h2><button class="btn ghost" data-close>Close</button></div>
+    <div id="reportContent"></div>
+  </div>
+</div>
 
 <!-- Compare overlay -->
 <div class="overlay" id="compareOverlay">

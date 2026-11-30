@@ -29,9 +29,37 @@ $("#btnAddProject").onclick = () => openOverlay("#addProjectOverlay");
 
 // ---------- projects ----------
 async function loadProjects() {
-  try { PROJECTS = (await api("/api/projects")).projects; } catch (e) { $("#projects").innerHTML = `<p class="flag-on">${esc(e.message)}</p>`; return; }
-  const root = $("#projects"); root.innerHTML = "";
+  try { PROJECTS = (await api("/api/projects")).projects; } catch (e) { $("#projectList").innerHTML = `<p class="flag-on">${esc(e.message)}</p>`; return; }
+  const root = $("#projectList"); root.innerHTML = "";
   PROJECTS.forEach(p => root.appendChild(renderProject(p)));
+  const patches = PROJECTS.flatMap(p => p.patches);
+  const count = code => patches.filter(p => p.last && p.last.exit === code).length;
+  $("#overview").innerHTML = `<div><strong>${PROJECTS.length}</strong><span>targets</span></div>
+    <div><strong>${patches.length}</strong><span>patches</span></div>
+    <div><strong>${count(0)}</strong><span>passing reports</span></div>
+    <div><strong>${patches.filter(p => p.last && p.last.exit !== 0).length}</strong><span>other verdicts</span></div>`;
+  loadRunLibrary();
+}
+
+async function loadRunLibrary() {
+  const list = $("#runList");
+  try {
+    const runs = (await api("/api/runs")).runs;
+    RUNS.length = 0;
+    runs.forEach(r => RUNS.push({ dir: r.dir, label: `${r.target}/${r.label}` }));
+    list.innerHTML = "";
+    if (!runs.length) list.innerHTML = '<p class="muted">No reports yet. Run a validation to create one.</p>';
+    runs.forEach(r => {
+      const button = el("button", "run-item", `<span><b>${esc(r.target)}</b><span class="run-label">${esc(r.label)}</span>
+        <small>${r.sample ? "Bundled example" : "Saved run"} · ${r.findings} findings</small></span>${tagHTML(r.exit)}`);
+      button.onclick = () => {
+        $("#reportTitle").textContent = `${r.target} / ${r.label}`;
+        openOverlay("#reportOverlay");
+        showReport($("#reportContent"), r.dir);
+      };
+      list.appendChild(button);
+    });
+  } catch (e) { list.innerHTML = `<p class="flag-on">${esc(e.message)}</p>`; }
 }
 
 function renderProject(p) {
@@ -77,7 +105,7 @@ function renderCard(project, patch) {
     <div><div class="cname">${esc(patch.label)}</div><div class="small muted">${esc(sub)}</div></div>
     <div class="cmeta">${tagHTML(last ? last.exit : null)}
       <span>${last && last.findings != null ? last.findings + " findings" : "—"}</span>
-      <span>${last ? ago(last.ts) : "never run"}</span></div>`));
+      <span>${last ? (last.sample ? "sample report" : ago(last.ts)) : "never run"}</span></div>`));
   const body = el("div", "cbody");
   // actions
   const actions = el("div", "actions");
@@ -126,6 +154,7 @@ async function runValidate(project, patch, card, body) {
         blocks.dataset.loaded = "1"; await showReport(blocks, j.result_dir, project);
         const fc = blocks.querySelectorAll(".finding").length;
         meta.innerHTML = `${tagHTML(j.exit_code)}<span>${fc} findings</span><span>just now</span>`;
+        loadRunLibrary();
       } else { blocks.innerHTML = `<p class="flag-on">run failed — see log above</p>`; }
     });
   } catch (e) { log.textContent = "error: " + e.message; }
@@ -226,7 +255,24 @@ function tagForStatus(s) {
 async function showReport(container, dir, project) {
   let r; try { r = await api("/api/report?dir=" + encodeURIComponent(dir)); } catch (e) { container.innerHTML = `<p class="flag-on">${esc(e.message)}</p>`; return; }
   container.innerHTML = "";
-  const changed = new Set((r.findings || []).flatMap(f => (f.relation || {}).changed_functions || []));
+  const summary = el("div", "report-summary", `<div><span>Verdict</span>${tagHTML(r.exit_code)}<small>Exit ${esc(r.exit_code)} · ${esc(r.exit_label)}</small></div>
+    <div><span>Security findings</span><strong>${(r.findings || []).length}</strong></div>
+    <div><span>Test executions</span><strong>${(r.test_runs || []).length}</strong></div>
+    <div><span>Functional checks</span><strong>${(r.functional || []).length}</strong></div>`);
+  container.appendChild(summary);
+  const exportButton = mkBtn("Download JSON", "ghost", "Save the complete machine-readable report", () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(r, null, 2)], { type: "application/json" }));
+    const a = el("a"); a.href = url; a.download = `${r.target || "pvt"}-report.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  container.appendChild(el("div", "report-actions"));
+  container.lastChild.appendChild(exportButton);
+
+  const statuses = el("div", "block"); statuses.innerHTML = "<h4>Finding statuses</h4>";
+  if (!(r.statuses || []).length) statuses.innerHTML += '<p class="muted small">No individual statuses recorded.</p>';
+  (r.statuses || []).forEach(s => statuses.appendChild(el("div", "status-row", `${tagForStatus(s.status)}
+    <span><b>${esc(s.input_id || s.signature || "Overall")}</b><small>${esc(s.detail)}</small></span>`)));
+  container.appendChild(statuses);
 
   // Findings
   const fb = el("div", "block"); fb.innerHTML = `<h4>Findings</h4>`;
@@ -248,12 +294,30 @@ async function showReport(container, dir, project) {
     }
   }
   funcB.appendChild(ft); container.appendChild(funcB);
+  for (const test of r.functional || []) {
+    const profiles = Object.entries(test.profiles || {});
+    if (!profiles.some(([, result]) => result.runs)) continue;
+    const details = el("details", "run-detail");
+    details.innerHTML = `<summary><b>${esc(test.id)}</b><span class="chip">${esc(test.kind)}</span><span>View observed outputs</span></summary>`;
+    const table = el("table");
+    table.innerHTML = '<tr><th>Build</th><th>Version</th><th>Run</th><th>Termination</th><th>stdout</th><th>stderr</th></tr>';
+    for (const [profile, result] of profiles) {
+      for (const version of ["base", "patched"]) {
+        (result.runs?.[version] || []).forEach((run, index) => {
+          table.innerHTML += `<tr><td>${esc(profile)}</td><td>${version}</td><td>${index + 1}</td>
+            <td>${esc(run.termination)}</td><td><pre class="cell-output">${esc(run.stdout)}</pre></td>
+            <td><pre class="cell-output">${esc(run.stderr)}</pre></td></tr>`;
+        });
+      }
+    }
+    details.appendChild(el("div", "table-scroll")); details.lastChild.appendChild(table); funcB.appendChild(details);
+  }
 
   // Hardening
   const hb = el("div", "block"); hb.innerHTML = `<h4>Hardening (release build)</h4>`;
   const hd = r.hardening || {}; const ht = el("table"); ht.innerHTML = `<tr><th>property</th><th>base</th><th>patched</th><th>evidence (base)</th></tr>`;
-  Object.keys((hd.base && hd.base.properties) || {}).forEach(k => { const bb = hd.base.properties[k], pp = (hd.patched.properties || {})[k] || {};
-    ht.innerHTML += `<tr><td>${esc(k)}</td><td>${esc(bb.value)}</td><td>${esc(pp.value)}</td><td class="small muted">${esc(bb.evidence)}</td></tr>`; });
+  Object.keys((hd.base && hd.base.properties) || {}).forEach(k => { const bb = hd.base.properties[k], pp = ((hd.patched || {}).properties || {})[k] || {};
+    ht.innerHTML += `<tr><td>${esc(k)}</td><td>${esc(bb.value)}</td><td>${esc(pp.value)}</td><td class="small muted">${esc(bb.evidence)}<br>${esc(pp.evidence)}</td></tr>`; });
   hb.appendChild(ht);
   if ((hd.warnings || []).length) hb.appendChild(el("p", "flag-on small", "warnings: " + hd.warnings.map(esc).join("; ")));
   hb.appendChild(el("p", "muted small", "PIE does not prove runtime ASLR; a canary symbol does not mean every function is protected."));
@@ -269,6 +333,39 @@ async function showReport(container, dir, project) {
   xb.appendChild(kv);
   if ((r.reasons || []).length) xb.appendChild(el("p", "muted small", "reasons: " + r.reasons.map(esc).join("; ")));
   container.appendChild(xb);
+
+  const runs = el("div", "block"); runs.innerHTML = `<h4>Security input executions</h4>
+    <p class="muted small">Each input is run on both versions in sanitized and release builds. Expand a row for termination, stdout and stderr.</p>`;
+  (r.test_runs || []).forEach(t => {
+    const details = el("details", "run-detail");
+    const base = t.base || {}, patched = t.patched || {};
+    details.innerHTML = `<summary><b>${esc(t.input_id)}</b><span class="chip">${esc(t.source)}</span>
+      <span>Base ${esc(base.sanitized)}</span><span>Patched ${esc(patched.sanitized)}</span></summary>`;
+    const table = el("table"); table.innerHTML = '<tr><th>Version</th><th>Build</th><th>Termination</th><th>Error type</th><th>Mechanism</th><th>stdout</th><th>stderr</th></tr>';
+    for (const [version, item] of [["Base", base], ["Patched", patched]]) {
+      for (const profile of ["sanitized", "release"]) {
+        const run = ((item.profiles || {})[profile] || {});
+        const classification = run.classification || (profile === "sanitized" ? item.classification : {}) || {};
+        table.innerHTML += `<tr><td>${version}</td><td>${profile}</td><td>${esc(run.termination || item[profile])}</td>
+          <td>${esc(classification.error_type || "—")}</td><td>${esc(classification.mechanism || "—")}</td>
+          <td><pre class="cell-output">${esc(run.stdout || "")}</pre></td><td><pre class="cell-output">${esc(run.stderr || "")}</pre></td></tr>`;
+      }
+    }
+    details.appendChild(el("div", "table-scroll")); details.lastChild.appendChild(table); runs.appendChild(details);
+  });
+  if (!(r.test_runs || []).length) runs.appendChild(el("p", "muted small", "No security executions recorded."));
+  container.appendChild(runs);
+
+  const builds = el("div", "block"); builds.innerHTML = "<h4>Build provenance</h4>";
+  for (const [version, item] of Object.entries(r.builds || {})) {
+    const details = el("details", "run-detail"); details.innerHTML = `<summary><b>${esc(version)}</b><code>${esc(item.commit || "unknown commit")}</code></summary>`;
+    const rows = Object.entries(item.binaries || {}).map(([profile, binary]) => `<tr><td>${esc(profile)}</td>
+      <td>${esc(binary.compiler)}<br><small>${esc(binary.compiler_version)}</small></td>
+      <td><code>${esc(binary.sha256)}</code></td><td><code>${esc((binary.cflags || []).join(" "))}</code></td></tr>`).join("");
+    details.innerHTML += `<div class="table-scroll"><table><tr><th>Build</th><th>Compiler</th><th>SHA-256</th><th>Flags</th></tr>${rows}</table></div>`;
+    builds.appendChild(details);
+  }
+  container.appendChild(builds);
 }
 
 function renderFinding(f, report, dir, project) {
