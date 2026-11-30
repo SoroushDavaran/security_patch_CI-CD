@@ -6,7 +6,7 @@ ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
 # Toolchain: gcc + clang/LLVM (ASan/UBSan, llvm-symbolizer), build tools, git, python + libs.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential gcc \
-        clang llvm \
+        clang llvm libclang-rt-dev \
         git make autoconf automake libtool pkg-config \
         python3 python3-pip python3-yaml python3-pyelftools python3-pytest \
         ca-certificates \
