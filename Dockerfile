@@ -1,5 +1,6 @@
 # Isolated build/run environment for pvt (R27). Pin a concrete Ubuntu for reproducibility.
-FROM ubuntu:24.04
+ARG BASE_IMAGE=ubuntu:24.04
+FROM ${BASE_IMAGE}
 
 ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8
 
