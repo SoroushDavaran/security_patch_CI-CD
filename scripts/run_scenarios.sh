@@ -19,7 +19,7 @@ SCRATCH="${PVT_SCRATCH:-$HOME/pvt-scratch}"
 WORK="$SCRATCH/work"
 OUT="$SCRATCH/out"
 REG="${REG:-$HERE/regression}"            # committed corpus (small files)
-REPORTS="$HERE/examples/reports"          # clean reports copied here (deliverable)
+REPORTS="${PVT_REPORTS:-$HERE/examples/reports}"
 TARGETS="${TARGETS:-jq recsum}"
 rm -rf "$WORK" "$OUT"
 mkdir -p "$WORK" "$OUT" "$REPORTS"

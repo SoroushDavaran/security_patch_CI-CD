@@ -21,17 +21,19 @@ jobs:
 
       - name: Scenarios — validate every version and check exit codes (offline)
         run: |
-          docker run --rm --network none --memory 4g --pids-limit 512 \
-            -v "${{ github.workspace }}/ci-out:/work/examples/reports" \
-            -v "${{ github.workspace }}/ci-reg:/work/regression" \
-            pvt:ci sh -lc 'make scenarios PVT_PY=python3'
+          container=$(docker create --network none --memory 4g --pids-limit 512 \
+            -e PVT_REPORTS=/home/pvt/ci-out pvt:ci sh -lc 'make scenarios PVT_PY=python3')
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+          result=0
+          docker start --attach "$container" || result=$?
+          mkdir -p ci-out
+          docker cp "$container:/home/pvt/ci-out/." ci-out/
+          exit "$result"
 
-      - name: Upload reports and bundles
+      - name: Upload scenario reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: pvt-reports
-          path: |
-            ci-out/**
-            ci-reg/**
+          path: ci-out/**
           if-no-files-found: ignore
